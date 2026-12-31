@@ -207,6 +207,7 @@ async def send_question(target, context, mode):
         is_anonymous=False,
         explanation=f"TOPIK-{level} · Ma’nosini tanlang"
     )
+    context.user_data["active_poll_id"] = poll.poll.id
     context.bot_data.setdefault("active_polls", {})[poll.poll.id] = {
         "user_id": target.chat_id,
         "chat_id": target.chat_id,
@@ -240,7 +241,7 @@ async def handle_poll_answer(update: Update, context: ContextTypes.DEFAULT_TYPE)
         earned = GAME_REWARDS.get(info["mode"], 1) * max(1, user_data.get("selected_level", 1))
         user_data["round_coins"] = user_data.get("round_coins", 0) + earned
         save_result(answer.user, earned, 1)
-    user_data["question_index"] = user_data.get("question_index", 0)
+    user_data.pop("active_poll_id", None)
     await asyncio.sleep(0.5)
     if not user_data.get("playing") or user_data.get("round_id") != info["round_id"]:
         return
@@ -291,6 +292,15 @@ async def finish_round(context, chat_id, heading="⏹ O‘yin yakunlandi"):
     task = context.user_data.get("timer_task")
     if task and task is not asyncio.current_task():
         task.cancel()
+    poll_id = context.user_data.pop("active_poll_id", None)
+    if poll_id:
+        active = context.bot_data.setdefault("active_polls", {})
+        info = active.pop(poll_id, None)
+        if info:
+            try:
+                await context.bot.stop_poll(info["chat_id"], info["message_id"])
+            except Exception:
+                pass
     coins = context.user_data.get("round_coins", 0)
     score = context.user_data.get("round_score", 0)
     await context.bot.send_message(
@@ -502,11 +512,10 @@ async def start_round_from_query(query, context, mode):
             f"⏱ **60 soniya boshlandi!** Har bir to‘g‘ri javob +{GAME_REWARDS.get('timed', 5) * max(1, context.user_data.get('selected_level', 1))} coin.",
             parse_mode="Markdown"
         )
-        await query.message.reply_text("Birinchi savol:")
-        prompt, keyboard = make_question(context, "word")
+        await send_question(query.message, context, "word")
     else:
-        prompt, keyboard = make_question(context, context.user_data["mode"])
-    await query.message.reply_text(prompt, reply_markup=keyboard, parse_mode="Markdown")
+        await query.message.reply_text("Test boshlandi.")
+        await send_question(query.message, context, context.user_data["mode"])
 
 
 def _mymemory_request(text, source_lang, target_lang):
