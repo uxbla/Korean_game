@@ -485,9 +485,8 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if not context.user_data.get("playing"):
             context.user_data["answer_pending"] = False
             return
-        prompt, keyboard = make_question(context, context.user_data.get("mode", "word"))
         context.user_data["answer_pending"] = False
-        await query.edit_message_text(prompt, reply_markup=keyboard, parse_mode="Markdown")
+        await send_question(query.message, context, context.user_data.get("mode", "word"))
 
 async def start_round_from_query(query, context, mode):
     context.user_data["playing"] = True
