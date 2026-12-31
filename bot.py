@@ -216,6 +216,7 @@ def make_question(context, mode):
 
 
 async def send_question(target, context, mode):
+    await context.bot.send_chat_action(chat_id=target.chat_id, action="typing")
     prompt, keyboard = make_question(context, mode)
     await target.reply_text(prompt, reply_markup=keyboard, parse_mode="Markdown")
 
@@ -453,6 +454,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def start_round_from_query(query, context, mode):
     context.user_data["playing"] = True
+    context.user_data["answer_pending"] = False
     context.user_data["mode"] = "translate" if mode == "translate" else mode
     context.user_data["round_score"] = 0
     context.user_data["round_coins"] = 0
