@@ -690,7 +690,8 @@ async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
-from battle import battle_menu, handle_battle_callback, cancel_battle
+from battle import battle_menu, handle_battle_callback, cancel_battle, configure as configure_battle
+configure_battle(TOPIK_LEVELS, save_result, DB_PATH)
 
 
 async def battle_cancel_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
