@@ -638,7 +638,7 @@ async def translate_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     source = " ".join(context.args).strip()
     if not source:
         await update.message.reply_text(
-            "Tarjima qilinadigan koreyscha so‘zni yozing.\\nMasalan: /tarjima 안녕하세요"
+            "Tarjima qilinadigan koreyscha so‘zni yozing.\nMasalan: /tarjima 안녕하세요"
         )
         return
     if len(source) > 120:
@@ -659,21 +659,21 @@ async def translate_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         if translated:
             await status.edit_text(
-                f"🇰🇷 {source}\\n🇺🇿 {translated}\\n\\n"
-                f"Manba: MyMemory ({method})\\n"
+                f"🇰🇷 {source}\n🇺🇿 {translated}\n\n"
+                f"Manba: MyMemory ({method})\n"
                 "Avtomatik tarjima, ma’noni kontekst bilan tekshiring.",
                 reply_markup=keyboard
             )
         else:
             await status.edit_text(
-                f"🇰🇷 {source}\\n\\nMyMemory bu so‘z uchun ishonchli tarjima topmadi. "
+                f"🇰🇷 {source}\n\nMyMemory bu so‘z uchun ishonchli tarjima topmadi. "
                 "Quyidagi lug‘atlardan tekshiring.",
                 reply_markup=keyboard
             )
     except Exception:
         log.exception("Translation lookup failed")
         await status.edit_text(
-            f"🇰🇷 {source}\\n\\nTarjima xizmati hozir javob bermayapti. "
+            f"🇰🇷 {source}\n\nTarjima xizmati hozir javob bermayapti. "
             "Quyidagi manbalardan foydalaning.",
             reply_markup=keyboard
         )
