@@ -256,7 +256,7 @@ async def handle_battle_callback(query, context):
                 await query.edit_message_text(feedback, parse_mode="Markdown")
             except Exception:
                 pass
-            if len(match["answers"]) == len(match["players"]):            if len(match["answers"]) == len(match["players"]):
+            if len(match["answers"]) == len(match["players"]):
                 await advance_or_finish(match, context)
         return True
     return False
