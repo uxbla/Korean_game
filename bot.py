@@ -43,6 +43,81 @@ BOOK_PAGES = {
   9: [("월세", "oylik ijara"), ("시설", "sharoit, jihozlar"), ("감동", "hayajon, ta’sir"), ("노래", "qo‘shiq"), ("내용", "mazmun"), ("경험", "tajriba"), ("장마철", "yomg‘irli mavsum"), ("키", "bo‘y"), ("얼마", "qancha"), ("데이트", "uchrashuv"), ("수도", "poytaxt"), ("오랫동안", "uzoq vaqt"), ("질", "sifat"), ("증세", "alomat"), ("증상", "belgi"), ("종일", "kun bo‘yi"), ("내내", "davomida"), ("음악", "musiqa"), ("스트레스", "stress"), ("하숙집", "ijara turar joyi"), ("꿈", "orzu, tush"), ("연락처", "aloqa raqami"), ("방송", "efir"), ("문장", "gap"), ("생활", "hayot")]
 }
 
+
+TOPIK_LEVELS = {
+    1: [
+        ("가다", "bormoq"), ("오다", "kelmoq"), ("먹다", "yemoq"), ("마시다", "ichmoq"),
+        ("보다", "ko‘rmoq"), ("듣다", "eshitmoq"), ("읽다", "o‘qimoq"), ("쓰다", "yozmoq"),
+        ("자다", "uxlamoq"), ("일어나다", "uyg‘onmoq"), ("학교", "maktab"), ("학생", "o‘quvchi"),
+        ("선생님", "o‘qituvchi"), ("친구", "do‘st"), ("가족", "oila"), ("어머니", "ona"),
+        ("아버지", "ota"), ("집", "uy"), ("방", "xona"), ("문", "eshik"),
+        ("물", "suv"), ("밥", "guruchli ovqat"), ("빵", "non"), ("과일", "meva"),
+        ("오늘", "bugun"), ("내일", "ertaga"), ("어제", "kecha"), ("아침", "ertalab"),
+        ("저녁", "kechqurun"), ("지금", "hozir")
+    ],
+    2: [
+        ("약속", "uchrashuv, va’da"), ("준비하다", "tayyorlanmoq"), ("도착하다", "yetib kelmoq"),
+        ("출발하다", "jo‘nab ketmoq"), ("예약하다", "band qilmoq"), ("취소하다", "bekor qilmoq"),
+        ("신청하다", "ariza bermoq"), ("설명하다", "tushuntirmoq"), ("연습하다", "mashq qilmoq"),
+        ("질문", "savol"), ("대답", "javob"), ("경험", "tajriba"), ("계획", "reja"),
+        ("장소", "joy"), ("거리", "masofa, ko‘cha"), ("교통", "transport"), ("버스", "avtobus"),
+        ("지하철", "metro"), ("정류장", "bekat"), ("표", "chipta"), ("날씨", "ob-havo"),
+        ("계절", "fasl"), ("비", "yomg‘ir"), ("눈", "qor"), ("바람", "shamol"),
+        ("건강", "salomatlik"), ("운동", "jismoniy mashq"), ("약", "dori"), ("병원", "shifoxona"),
+        ("은행", "bank")
+    ],
+    3: [
+        ("환경", "atrof-muhit"), ("문화", "madaniyat"), ("전통", "an’ana"), ("사회", "jamiyat"),
+        ("경제", "iqtisodiyot"), ("산업", "sanoat"), ("기술", "texnologiya"), ("발전", "rivojlanish"),
+        ("변화", "o‘zgarish"), ("관계", "munosabat"), ("원인", "sabab"), ("결과", "natija"),
+        ("방법", "usul"), ("목적", "maqsad"), ("이유", "sabab"), ("의견", "fikr"),
+        ("주장", "da’vo, fikr"), ("문제점", "muammoli jihat"), ("해결", "yechim"),
+        ("장점", "afzallik"), ("단점", "kamchilik"), ("비교하다", "taqqoslamoq"),
+        ("증가하다", "ko‘paymoq"), ("감소하다", "kamaymoq"), ("참여하다", "qatnashmoq"),
+        ("선택하다", "tanlamoq"), ("발표하다", "taqdim etmoq"), ("조사하다", "tadqiq qilmoq"),
+        ("이용하다", "foydalanmoq"), ("필요하다", "kerak bo‘lmoq")
+    ],
+    4: [
+        ("현상", "hodisa"), ("관점", "nuqtayi nazar"), ("인식", "anglash"), ("가치관", "qadriyatlar"),
+        ("책임", "mas’uliyat"), ("권리", "huquq"), ("의무", "majburiyat"), ("갈등", "ziddiyat"),
+        ("소통", "muloqot"), ("협력", "hamkorlik"), ("경쟁", "raqobat"), ("성과", "natija"),
+        ("효율", "samaradorlik"), ("영향", "ta’sir"), ("요인", "omil"), ("대책", "chora"),
+        ("대안", "muqobil yechim"), ("한계", "chegara"), ("가능성", "imkoniyat"),
+        ("전망", "istiqbol"), ("유지하다", "saqlab qolmoq"), ("개선하다", "yaxshilamoq"),
+        ("강조하다", "ta’kidlamoq"), ("반영하다", "aks ettirmoq"), ("요구하다", "talab qilmoq"),
+        ("마련하다", "tayyorlab qo‘ymoq"), ("확대하다", "kengaytirmoq"), ("축소하다", "qisqartirmoq"),
+        ("발생하다", "sodir bo‘lmoq"), ("해당하다", "tegishli bo‘lmoq")
+    ],
+    5: [
+        ("정체성", "o‘zlik"), ("다양성", "xilma-xillik"), ("공공성", "jamoat manfaatiga daxldorlik"),
+        ("지속 가능성", "barqarorlik"), ("양극화", "qutblashuv"), ("저출산", "tug‘ilish kamayishi"),
+        ("고령화", "aholining qarishi"), ("인구 구조", "aholi tarkibi"), ("복지", "ijtimoiy ta’minot"),
+        ("불평등", "tengsizlik"), ("소외", "chetda qolish"), ("편견", "noto‘g‘ri qarash"),
+        ("차별", "kamsitish"), ("자율성", "mustaqillik"), ("전문성", "mutaxassislik salohiyati"),
+        ("창의성", "ijodkorlik"), ("객관적", "xolis"), ("주관적", "subyektiv"),
+        ("구체적", "aniq"), ("추상적", "mavhum"), ("타당하다", "asosli bo‘lmoq"),
+        ("불가피하다", "muqarrar bo‘lmoq"), ("바람직하다", "ma’qul bo‘lmoq"),
+        ("두드러지다", "yaqqol ko‘zga tashlanmoq"), ("비롯되다", "kelib chiqmoq"),
+        ("간주하다", "deb hisoblamoq"), ("수반하다", "birga yuz bermoq"),
+        ("촉진하다", "rag‘batlantirmoq"), ("억제하다", "cheklamoq"), ("해소하다", "bartaraf etmoq")
+    ],
+    6: [
+        ("패러다임", "fikrlash modeli"), ("담론", "ijtimoiy muhokama"), ("함의", "yashirin ma’no"),
+        ("전제", "oldindan qabul qilingan shart"), ("귀결", "mantiqiy oqibat"),
+        ("상호작용", "o‘zaro ta’sir"), ("인과관계", "sabab-oqibat munosabati"),
+        ("역설", "paradoks"), ("모순", "ziddiyat"), ("맥락", "kontekst"),
+        ("본질", "mohiyat"), ("실태", "haqiqiy holat"), ("양상", "ko‘rinish"),
+        ("기제", "mexanizm"), ("규범", "me’yor"), ("제도적", "institutsional"),
+        ("구조적", "tuzilmaviy"), ("근본적", "tub"), ("잠재적", "yashirin salohiyatli"),
+        ("획기적", "keskin yangilik bo‘lgan"), ("상충하다", "bir-biriga zid kelmoq"),
+        ("내포하다", "o‘z ichiga olmoq"), ("도출하다", "keltirib chiqarmoq"),
+        ("규명하다", "aniqlab bermoq"), ("정립하다", "shakllantirmoq"),
+        ("간과하다", "e’tibordan chetda qoldirmoq"), ("시사하다", "ishora qilmoq"),
+        ("기인하다", "sabab bo‘lmoq"), ("수렴하다", "bir nuqtaga jamlanmoq"),
+        ("양립하다", "birga mavjud bo‘lmoq")
+    ]
+}
+
 SENTENCES = [
     ("저는 학생이에요.", "Men o‘quvchiman."),
     ("물이 있어요.", "Suv bor."),
@@ -263,10 +338,30 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if selected == "book":
             await query.edit_message_text("속속 한국어 kitobidan betni tanlang:", reply_markup=book_pages_menu())
         else:
+            level = int(selected)
+            context.user_data["selected_words"] = TOPIK_LEVELS[level]
+            context.user_data["selected_source"] = f"TOPIK-{level}"
             await query.edit_message_text(
-                f"TOPIK-{selected} bo‘limi tanlandi. Bu daraja uchun tasdiqlangan lug‘at to‘plami hali kiritilmagan.",
-                reply_markup=levels_menu()
+                f"🇰🇷 TOPIK-{level} tanlandi\\n\\n"
+                f"📚 {len(TOPIK_LEVELS[level])} ta so‘z\\n"
+                "🎯 Savollar shu darajadagi lug‘atdan tuziladi.\\n"
+                "O‘yin turini tanlang:",
+                reply_markup=InlineKeyboardMarkup([
+                    [InlineKeyboardButton("🎯 So‘z ma’nosini topish", callback_data="game:word")],
+                    [InlineKeyboardButton("⏱ 60 soniyalik test", callback_data="game:timed")],
+                    [InlineKeyboardButton("📖 Lug‘atni ko‘rish", callback_data="level:list")],
+                    [InlineKeyboardButton("⬅️ Darajalar", callback_data="levels")]
+                ])
             )
+        return
+    if data == "level:list":
+        words = context.user_data.get("selected_words", WORDS)
+        source = context.user_data.get("selected_source", "TOPIK")
+        body = "\\n".join(f"{i+1}. {ko} — {uz}" for i, (ko, uz) in enumerate(words))
+        await query.edit_message_text(f"📚 {source}\\n\\n{body}", reply_markup=InlineKeyboardMarkup([
+            [InlineKeyboardButton("🎯 O‘ynash", callback_data="game:word")],
+            [InlineKeyboardButton("⬅️ Darajalar", callback_data="levels")]
+        ]))
         return
     if data.startswith("page:"):
         page = int(data.split(":", 1)[1])
