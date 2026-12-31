@@ -4,6 +4,9 @@ import sqlite3
 import logging
 import asyncio
 import time
+import json
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 from telegram import (
@@ -296,7 +299,8 @@ def bottom_menu():
     return ReplyKeyboardMarkup(
         [
             [KeyboardButton("🎮 O‘yinlar"), KeyboardButton("🏆 Reyting")],
-            [KeyboardButton("📚 Darajalar"), KeyboardButton("❌ Bekor qilish")]
+            [KeyboardButton("📚 Darajalar"), KeyboardButton("❌ Bekor qilish")],
+            [KeyboardButton("🌐 Tarjimon")]
         ],
         resize_keyboard=True,
         is_persistent=True
@@ -445,6 +449,11 @@ async def text_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Darajani tanlang:", reply_markup=levels_menu())
     elif text == "❌ Bekor qilish":
         await cancel_game(update, context)
+    elif text == "🌐 Tarjimon":
+        await update.message.reply_text(
+            "🇰🇷 Koreyscha so‘z yoki gapni yuboring:\n/tarjima 안녕하세요\n\n"
+            "Tarjima MyMemory orqali olinadi. Google Tarjimon va Glosbe havolalari ham beriladi."
+        )
 
 
 async def cancel_game(update, context):
@@ -593,6 +602,83 @@ async def start_round_from_query(query, context, mode):
     await query.message.reply_text(prompt, reply_markup=keyboard, parse_mode="Markdown")
 
 
+def _mymemory_request(text, source_lang, target_lang):
+    params = urllib.parse.urlencode({
+        "q": text,
+        "langpair": f"{source_lang}|{target_lang}",
+        "mt": "1"
+    })
+    url = "https://api.mymemory.translated.net/get?" + params
+    request = urllib.request.Request(
+        url, headers={"User-Agent": "KoreanGameBot/1.0"}
+    )
+    with urllib.request.urlopen(request, timeout=12) as response:
+        data = json.loads(response.read().decode("utf-8"))
+    translated = data.get("responseData", {}).get("translatedText", "").strip()
+    if data.get("responseStatus") != 200 or not translated:
+        return ""
+    if translated.lower() == text.lower():
+        return ""
+    return translated
+
+
+def _translate_korean_to_uzbek(text):
+    direct = _mymemory_request(text, "ko", "uz")
+    if direct:
+        return direct, "Koreyscha → o‘zbekcha"
+    english = _mymemory_request(text, "ko", "en")
+    if english:
+        uzbek = _mymemory_request(english, "en", "uz")
+        if uzbek:
+            return uzbek, "Koreyscha → inglizcha → o‘zbekcha"
+    return "", ""
+
+
+async def translate_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    source = " ".join(context.args).strip()
+    if not source:
+        await update.message.reply_text(
+            "Tarjima qilinadigan koreyscha so‘zni yozing.\\nMasalan: /tarjima 안녕하세요"
+        )
+        return
+    if len(source) > 120:
+        await update.message.reply_text("Matn 120 belgidan oshmasin.")
+        return
+
+    google_url = "https://translate.google.com/?sl=ko&tl=uz&text=" + urllib.parse.quote(source)
+    glosbe_url = "https://glosbe.com/ko/uz/" + urllib.parse.quote(source)
+    keyboard = InlineKeyboardMarkup([[
+        InlineKeyboardButton("Google Tarjimon", url=google_url),
+        InlineKeyboardButton("Glosbe lug‘ati", url=glosbe_url)
+    ]])
+
+    status = await update.message.reply_text("Tarjima qidirilmoqda…")
+    try:
+        translated, method = await asyncio.to_thread(
+            _translate_korean_to_uzbek, source
+        )
+        if translated:
+            await status.edit_text(
+                f"🇰🇷 {source}\\n🇺🇿 {translated}\\n\\n"
+                f"Manba: MyMemory ({method})\\n"
+                "Avtomatik tarjima, ma’noni kontekst bilan tekshiring.",
+                reply_markup=keyboard
+            )
+        else:
+            await status.edit_text(
+                f"🇰🇷 {source}\\n\\nMyMemory bu so‘z uchun ishonchli tarjima topmadi. "
+                "Quyidagi lug‘atlardan tekshiring.",
+                reply_markup=keyboard
+            )
+    except Exception:
+        log.exception("Translation lookup failed")
+        await status.edit_text(
+            f"🇰🇷 {source}\\n\\nTarjima xizmati hozir javob bermayapti. "
+            "Quyidagi manbalardan foydalaning.",
+            reply_markup=keyboard
+        )
+
+
 async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         "/start — botni boshlash\n/menu — menyu\n\nO‘yin davomida pastdagi Bekor qilish tugmasini bosing."
@@ -608,6 +694,7 @@ def main():
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("menu", menu_cmd))
     app.add_handler(CommandHandler("help", help_cmd))
+    app.add_handler(CommandHandler("tarjima", translate_cmd))
     app.add_handler(CallbackQueryHandler(callbacks))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_menu))
 
