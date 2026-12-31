@@ -2,8 +2,18 @@ import asyncio
 import random
 import time
 import sqlite3
+import os
 
-from bot import DB_PATH, TOPIK_LEVELS, save_result
+DB_PATH = os.getenv("DB_PATH", "korean_game.db")
+TOPIK_LEVELS = {}
+save_result = None
+
+
+def configure(levels, saver, db_path):
+    global TOPIK_LEVELS, save_result, DB_PATH
+    TOPIK_LEVELS = levels
+    save_result = saver
+    DB_PATH = db_path
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
