@@ -154,14 +154,15 @@ async def handle_battle_callback(query, context):
     if data.startswith("battle:rank:"):
         page = int(data.rsplit(":", 1)[1])
         with sqlite3.connect(DB_PATH) as db:
-            rows = db.execute("SELECT name, coins FROM players ORDER BY coins DESC, correct DESC LIMIT 1000 OFFSET ?", (page,)).fetchall()
+            rows = db.execute("SELECT name, coins FROM players ORDER BY coins DESC, correct DESC LIMIT 50 OFFSET ?", (page,)).fetchall()
+            total = db.execute("SELECT COUNT(*) FROM players").fetchone()[0]
         start = page + 1
         body = "\n".join(f"{i+start}. {name[:24]} — {coins} coin" for i, (name, coins) in enumerate(rows))
         buttons = []
-        if page == 0 and len(rows) == 1000:
-            buttons.append(InlineKeyboardButton("Keyingi 1000 ➡️", callback_data="battle:rank:1000"))
+        if page + 50 < min(total, 1000):
+            buttons.append(InlineKeyboardButton("Keyingi ➡️", callback_data=f"battle:rank:{page+50}"))
         if page > 0:
-            buttons.append(InlineKeyboardButton("⬅️ Oldingi", callback_data="battle:rank:0"))
+            buttons.append(InlineKeyboardButton("⬅️ Oldingi", callback_data=f"battle:rank:{max(0,page-50)}"))
         await query.edit_message_text("🌍 **REYTING**\n\n" + (body or "Hozircha bo‘sh."), reply_markup=InlineKeyboardMarkup([buttons] if buttons else [[InlineKeyboardButton("⬅️ Battle", callback_data="battle:home")]]), parse_mode="Markdown")
         return True
     if data.startswith("battle:mode:"):
@@ -221,10 +222,8 @@ async def handle_battle_callback(query, context):
         async with LOCK:
             match = MATCHES.get(mid)
             if not match or match["index"] != idx or uid not in match["players"]:
-                await query.answer("Bu savol endi faol emas.", show_alert=True)
                 return True
             if uid in match["answers"]:
-                await query.answer("Javobingiz qabul qilingan.")
                 return True
             correct = match["question"][1]
             options = match["question"][2]
@@ -232,9 +231,7 @@ async def handle_battle_callback(query, context):
             match["answers"][uid] = is_correct
             if is_correct:
                 match["scores"][uid] += 1
-                await query.answer("To‘g‘ri! +1 ball")
             else:
-                await query.answer("Noto‘g‘ri yoki vaqt tugadi.")
             if len(match["answers"]) == len(match["players"]):
                 await advance_or_finish(match, context)
         return True
