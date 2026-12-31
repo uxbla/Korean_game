@@ -214,6 +214,7 @@ async def send_question(target, context, mode):
         "message_id": poll.message_id,
         "round_id": context.user_data.get("round_id"),
         "answer": choices[correct_index],
+        "correct_index": correct_index,
         "mode": mode
     }
 
@@ -230,12 +231,11 @@ async def handle_poll_answer(update: Update, context: ContextTypes.DEFAULT_TYPE)
     if user_data is None or not user_data.get("playing") or user_data.get("round_id") != info["round_id"]:
         return
     chosen_index = answer.option_ids[0] if answer.option_ids else -1
-    poll = None
     try:
-        poll = await context.bot.stop_poll(info["chat_id"], info["message_id"])
+        await context.bot.stop_poll(info["chat_id"], info["message_id"])
     except Exception:
         log.exception("Could not stop quiz poll")
-    correct = chosen_index == poll.correct_option_id if poll else False
+    correct = chosen_index == info["correct_index"]
     if correct:
         user_data["round_score"] = user_data.get("round_score", 0) + 1
         earned = GAME_REWARDS.get(info["mode"], 1) * max(1, user_data.get("selected_level", 1))
@@ -251,12 +251,6 @@ async def handle_poll_answer(update: Update, context: ContextTypes.DEFAULT_TYPE)
         await finish_round(context, info["chat_id"], "🏁 20 ta savol yakunlandi!")
     else:
         await send_question(type("Target", (), {"chat_id": info["chat_id"]})(), context, info["mode"])
-
-
-async def send_question(target, context, mode):
-    await context.bot.send_chat_action(chat_id=target.chat_id, action="typing")
-    prompt, keyboard = make_question(context, mode)
-    await target.reply_text(prompt, reply_markup=keyboard, parse_mode="Markdown")
 
 
 async def start_round(update, context, mode):
