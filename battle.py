@@ -231,7 +231,6 @@ async def handle_battle_callback(query, context):
             match["answers"][uid] = is_correct
             if is_correct:
                 match["scores"][uid] += 1
-            else:
             if len(match["answers"]) == len(match["players"]):
                 await advance_or_finish(match, context)
         return True
