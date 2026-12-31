@@ -181,21 +181,36 @@ def make_question(context, mode):
             6: [("기존의 패러다임을 재검토할 필요성이 제기되고 있습니다.", "Mavjud fikrlash modelini qayta ko‘rib chiqish zarurati ilgari surilmoqda."), ("이러한 논의는 사회 구조적 모순을 내포하고 있습니다.", "Bu munozara jamiyat tuzilmasidagi ziddiyatlarni o‘z ichiga oladi."), ("현상의 본질을 규명하기 위해 인과관계를 분석했습니다.", "Hodisaning mohiyatini aniqlash uchun sabab-oqibat aloqasi tahlil qilindi."), ("상충하는 이해관계를 조정하는 방안이 마련되어야 합니다.", "Qarama-qarshi manfaatlarni muvofiqlashtirish yo‘li ishlab chiqilishi kerak.")]
         }
         ko, uz = random.choice(sentence_pool.get(level, SENTENCES))
+        context.user_data["current_word"] = ko
         choices = [uz] + [item[1] for item in random.sample(
             [s for s in SENTENCES if s[1] != uz], 3
         )]
         answer = uz
-        prompt = f"🇰🇷 **{ko}**\n\nTarjimasini tanlang:"
+        prompt = (
+            f"╭── 🇰🇷 **KOREYSCHA GAP** ──╮\\n"
+            f"\\n**{ko}**\\n"
+            f"\\n🇺🇿 Tarjimasini tanlang\\n"
+            f"\\n━━━━━━━━━━━━━━━━\\n"
+            f"🎚 TOPIK-{level}  ·  ⭐ {context.user_data.get('round_score', 0)} ball"
+        )
     else:
         ko, uz = random.choice(pool)
+        context.user_data["current_word"] = ko
         distractors = list({item[1] for item in pool if item[1] != uz})
         choices = [uz] + random.sample(distractors, min(3, len(distractors)))
         answer = uz
-        prompt = f"🇰🇷 **{ko}**\n\nMa’nosini tanlang:"
+        prompt = (
+            f"╭── 🇰🇷 **KOREYSCHA SO‘Z** ──╮\\n"
+            f"\\n**{ko}**\\n"
+            f"\\n🇺🇿 Ma’nosini tanlang\\n"
+            f"\\n━━━━━━━━━━━━━━━━\\n"
+            f"🎚 TOPIK-{level}  ·  ⭐ {context.user_data.get('round_score', 0)} ball"
+        )
     random.shuffle(choices)
     context.user_data["answer"] = answer
-    buttons = [[InlineKeyboardButton(choice, callback_data=f"ans:{choice}")]
-               for choice in choices]
+    labels = ["①", "②", "③", "④"]
+    buttons = [[InlineKeyboardButton(f"{labels[i]}  {choice}", callback_data=f"ans:{choice}")]
+               for i, choice in enumerate(choices)]
     buttons.append([InlineKeyboardButton("❌ Bekor qilish", callback_data="cancel")])
     return prompt, InlineKeyboardMarkup(buttons)
 
@@ -249,8 +264,13 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     init_db()
     context.user_data["playing"] = False
     await update.message.reply_text(
-        "🇰🇷 **KOREYS TILI GAME**\n\nTOPIK I so‘zlarini o‘yin orqali o‘rganing. "
-        "O‘yinlar cheksiz davom etadi, istalgan payt bekor qilishingiz mumkin.",
+        "╭━━━━━━━━━━━━━━━━━━━━╮\\n"
+        "      🇰🇷 **KOREAN QUEST**\\n"
+        "╰━━━━━━━━━━━━━━━━━━━━╯\\n\\n"
+        "📚 TOPIK 1–6 · 5 915 ta so‘z\\n"
+        "🎮 O‘yinlar · ⚔️ Online Battle\\n"
+        "🏆 Ball to‘pla, darajangni oshir!\\n\\n"
+        "Pastdagi menyudan bo‘limni tanlang.",
         reply_markup=bottom_menu(),
         parse_mode="Markdown"
     )
@@ -386,25 +406,48 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     if data.startswith("ans:"):
         if not context.user_data.get("playing"):
-            await query.edit_message_text("O‘yin faol emas. Menyudan yangi o‘yin boshlang.")
+            await query.edit_message_text(
+                "⏹ **O‘YIN FAOL EMAS**\\nYangi o‘yin boshlash uchun menyuga qayting.",
+                parse_mode="Markdown"
+            )
             return
+        if context.user_data.get("answer_pending"):
+            return
+        context.user_data["answer_pending"] = True
         chosen = data[4:]
         answer = context.user_data.get("answer")
-        if chosen == answer:
+        correct = chosen == answer
+        if correct:
             context.user_data["round_score"] = context.user_data.get("round_score", 0) + 1
             mode = context.user_data.get("mode", "word")
             earned = GAME_REWARDS.get(mode, 1) * max(1, context.user_data.get("selected_level", 1))
             context.user_data["round_coins"] = context.user_data.get("round_coins", 0) + earned
             save_result(query.from_user, earned, 1)
-            await query.answer(f"To‘g‘ri! +{earned} coin", show_alert=False)
+            feedback = (
+                "🟢 **TO‘G‘RI JAVOB!**\\n\\n"
+                f"🇰🇷 {context.user_data.get('current_word', '')}\\n"
+                f"🇺🇿 {answer}\\n\\n"
+                f"✨ +{earned} coin  ·  🏆 {context.user_data['round_score']} ball"
+            )
         else:
-            await query.answer(f"To‘g‘ri javob: {answer}", show_alert=True)
+            feedback = (
+                "🔴 **XATO JAVOB**\\n\\n"
+                f"Siz tanladingiz: {chosen}\\n"
+                f"✅ To‘g‘ri javob: **{answer}**\\n\\n"
+                f"🏆 Ball: {context.user_data.get('round_score', 0)}"
+            )
+        await query.edit_message_text(feedback, parse_mode="Markdown")
         if context.user_data.get("mode") == "timed" and time.monotonic() >= context.user_data.get("deadline", 0):
+            context.user_data["answer_pending"] = False
             await finish_round(context, query.message.chat_id, "⏰ Vaqt tugadi!")
             return
+        await asyncio.sleep(0.75)
+        if not context.user_data.get("playing"):
+            context.user_data["answer_pending"] = False
+            return
         prompt, keyboard = make_question(context, context.user_data.get("mode", "word"))
-        await query.edit_message_text(prompt, reply_markup=keyboard, parse_mode="Markdown")
-
+        context.user_data["answer_pending"] = False
+        await query.message.reply_text(prompt, reply_markup=keyboard, parse_mode="Markdown")
 
 async def start_round_from_query(query, context, mode):
     context.user_data["playing"] = True
