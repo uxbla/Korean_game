@@ -195,9 +195,9 @@ def games_menu():
 
 def levels_menu():
     rows = [
-        [InlineKeyboardButton("TOPIK-1", callback_data="level:1"), InlineKeyboardButton("TOPIK-2", callback_data="level:2")],
-        [InlineKeyboardButton("TOPIK-3", callback_data="level:3"), InlineKeyboardButton("TOPIK-4", callback_data="level:4")],
-        [InlineKeyboardButton("TOPIK-5", callback_data="level:5"), InlineKeyboardButton("TOPIK-6", callback_data="level:6")],
+        [InlineKeyboardButton("🟢 TOPIK-1 · Juda oson", callback_data="level:1"), InlineKeyboardButton("🟢 TOPIK-2 · Oson", callback_data="level:2")],
+        [InlineKeyboardButton("🟡 TOPIK-3 · O‘rta", callback_data="level:3"), InlineKeyboardButton("🟡 TOPIK-4 · O‘rtadan yuqori", callback_data="level:4")],
+        [InlineKeyboardButton("🔴 TOPIK-5 · Qiyin", callback_data="level:5"), InlineKeyboardButton("🔴 TOPIK-6 · Juda qiyin", callback_data="level:6")],
         [InlineKeyboardButton("속속 한국어 · 1–10-bet", callback_data="level:book")]
     ]
     return InlineKeyboardMarkup(rows)
@@ -223,17 +223,25 @@ def learn_menu():
 
 
 def make_question(context, mode):
+    level = context.user_data.get("selected_level", 1)
+    pool = context.user_data.get("selected_words") or TOPIK_LEVELS.get(level, WORDS)
     if mode == "translate":
-        ko, uz = random.choice(SENTENCES)
+        sentence_pool = {
+            1: [("저는 학생이에요.", "Men o‘quvchiman."), ("물을 마셔요.", "Suv ichaman."), ("학교에 가요.", "Maktabga boraman."), ("친구를 만나요.", "Do‘stim bilan uchrashaman.")],
+            2: [("주말에 친구와 영화를 봤어요.", "Dam olish kuni do‘stim bilan kino ko‘rdim."), ("버스를 타고 회사에 가요.", "Avtobusda ishxonaga boraman."), ("내일 병원에 예약했어요.", "Ertaga shifoxonaga yozildim."), ("한국어를 매일 연습하고 있어요.", "Koreys tilini har kuni mashq qilyapman.")],
+            3: [("환경을 보호하기 위해 노력해야 합니다.", "Atrof-muhitni himoya qilish uchun harakat qilishimiz kerak."), ("이 문제의 원인을 조사했습니다.", "Bu muammoning sababini tadqiq qildik."), ("문화의 차이를 이해하는 것이 중요합니다.", "Madaniyatlar farqini tushunish muhim."), ("교통 문제를 해결할 방법을 찾고 있습니다.", "Transport muammosini hal qilish usulini izlayapmiz.")],
+            4: [("사회적 변화가 개인의 생활에 큰 영향을 미칩니다.", "Ijtimoiy o‘zgarishlar shaxs hayotiga katta ta’sir ko‘rsatadi."), ("다양한 관점에서 문제를 분석할 필요가 있습니다.", "Muammoni turli nuqtayi nazardan tahlil qilish zarur."), ("효율적인 대책을 마련해야 합니다.", "Samarali choralarni ishlab chiqish kerak."), ("이러한 현상은 여러 요인에서 비롯됩니다.", "Bu hodisa bir nechta omildan kelib chiqadi.")],
+            5: [("지속 가능한 발전을 위해 사회적 합의가 필요합니다.", "Barqaror rivojlanish uchun ijtimoiy kelishuv zarur."), ("인구 구조의 변화는 복지 정책에 영향을 미칩니다.", "Aholi tarkibidagi o‘zgarishlar ijtimoiy ta’minot siyosatiga ta’sir qiladi."), ("객관적인 자료를 바탕으로 타당성을 검토해야 합니다.", "Xolis ma’lumotlar asosida asoslanganlikni tekshirish kerak."), ("불평등을 해소하기 위한 제도적 개선이 요구됩니다.", "Tengsizlikni bartaraf etish uchun institutsional yaxshilash talab qilinadi.")],
+            6: [("기존의 패러다임을 재검토할 필요성이 제기되고 있습니다.", "Mavjud fikrlash modelini qayta ko‘rib chiqish zarurati ilgari surilmoqda."), ("이러한 논의는 사회 구조적 모순을 내포하고 있습니다.", "Bu munozara jamiyat tuzilmasidagi ziddiyatlarni o‘z ichiga oladi."), ("현상의 본질을 규명하기 위해 인과관계를 분석했습니다.", "Hodisaning mohiyatini aniqlash uchun sabab-oqibat aloqasi tahlil qilindi."), ("상충하는 이해관계를 조정하는 방안이 마련되어야 합니다.", "Qarama-qarshi manfaatlarni muvofiqlashtirish yo‘li ishlab chiqilishi kerak.")]
+        }
+        ko, uz = random.choice(sentence_pool.get(level, SENTENCES))
         choices = [uz] + [item[1] for item in random.sample(
             [s for s in SENTENCES if s[1] != uz], 3
         )]
         answer = uz
         prompt = f"🇰🇷 **{ko}**\n\nTarjimasini tanlang:"
     else:
-        pool = context.user_data.get("selected_words") or WORDS
         ko, uz = random.choice(pool)
-        pool = context.user_data.get("selected_words") or WORDS
         distractors = list({item[1] for item in pool if item[1] != uz})
         choices = [uz] + random.sample(distractors, min(3, len(distractors)))
         answer = uz
@@ -339,12 +347,14 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.edit_message_text("속속 한국어 kitobidan betni tanlang:", reply_markup=book_pages_menu())
         else:
             level = int(selected)
-            context.user_data["selected_words"] = TOPIK_LEVELS[level]
+            context.user_data["selected_level"] = level
+            context.user_data.pop("selected_words", None)
             context.user_data["selected_source"] = f"TOPIK-{level}"
             await query.edit_message_text(
                 f"🇰🇷 TOPIK-{level} tanlandi\n\n"
-                f"📚 {len(TOPIK_LEVELS[level])} ta so‘z\n"
-                "🎯 Savollar shu darajadagi lug‘atdan tuziladi.\n"
+                f"🎚 Savol qiyinligi: {level}/6\n"
+                f"📚 {len(TOPIK_LEVELS[level])} ta darajaga mos so‘z\n"
+                "Barcha o‘yin savollari tanlangan qiyinlikka mos tuziladi.\n"
                 "O‘yin turini tanlang:",
                 reply_markup=InlineKeyboardMarkup([
                     [InlineKeyboardButton("🎯 So‘z ma’nosini topish", callback_data="game:word")],
@@ -366,6 +376,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if data.startswith("page:"):
         page = int(data.split(":", 1)[1])
         context.user_data["selected_words"] = BOOK_PAGES[page]
+        context.user_data["selected_level"] = 1
         context.user_data["selected_source"] = f"속속 한국어 · {page}-bet"
         await query.edit_message_text(
             f"📖 속속 한국어 · {page}-bet\n{len(BOOK_PAGES[page])} ta so‘z yuklandi.",
