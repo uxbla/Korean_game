@@ -215,8 +215,7 @@ TOPIK_LEVELS = {
         ("규명하다", "aniqlab bermoq"), ("정립하다", "shakllantirmoq"),
         ("간과하다", "e’tibordan chetda qoldirmoq"), ("시사하다", "ishora qilmoq"),
         ("기인하다", "sabab bo‘lmoq"), ("수렴하다", "bir nuqtaga jamlanmoq"),
-        ("양립하다", "birga mavjud bo‘lmoq")
-    ],
+        ("양립하다", "birga mavjud bo‘lmoq"),
         ("학문적 접근", "ilmiy yondashuv"),
         ("다각적 분석", "ko‘p tomonlama tahlil"),
         ("인식론적", "bilish nazariyasiga oid"),
@@ -237,6 +236,7 @@ TOPIK_LEVELS = {
         ("근본 원인", "tub sabab"),
         ("장기적 관점", "uzoq muddatli nuqtayi nazar"),
         ("종합적 대책", "kompleks chora-tadbir")
+    ]
 }
 
 SENTENCES = [
