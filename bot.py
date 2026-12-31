@@ -50,11 +50,7 @@ def question(context, mode):
         answer = uz
     elif mode == "blank":
         ko, uz = random.choice(WORDS)
-        prompt = f"Bo‘sh joyni to‘ldiring:
-
-🇰🇷 {ko[0]}___
-
-Ma’nosi: {uz}"
+        prompt = f"Bo‘sh joyni to‘ldiring:\n\n🇰🇷 {ko[0]}___\n\nMa’nosi: {uz}"
         answer = ko
         choices = []
     elif mode == "translate":
@@ -130,13 +126,28 @@ def main():
     token = os.getenv("TELEGRAM_BOT_TOKEN")
     if not token:
         raise RuntimeError("TELEGRAM_BOT_TOKEN environment variable is missing")
+
     app = Application.builder().token(token).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("help", help_cmd))
     app.add_handler(CommandHandler("menu", menu_cmd))
     app.add_handler(CallbackQueryHandler(callbacks))
     log.info("Korean learning bot started")
-    app.run_polling(drop_pending_updates=True)
+
+    # Render Free Web Service uses HTTPS webhooks; local runs can use polling.
+    external_url = os.getenv("RENDER_EXTERNAL_URL")
+    if external_url:
+        port = int(os.getenv("PORT", "10000"))
+        webhook_url = f"{external_url.rstrip('/')}/{token}"
+        app.run_webhook(
+            listen="0.0.0.0",
+            port=port,
+            url_path=token,
+            webhook_url=webhook_url,
+            drop_pending_updates=True,
+        )
+    else:
+        app.run_polling(drop_pending_updates=True)
 
 if __name__ == "__main__":
     main()
