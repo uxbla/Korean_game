@@ -20,6 +20,7 @@ log = logging.getLogger(__name__)
 
 DB_PATH = os.getenv("DB_PATH", "korean_game.db")
 ROUND_SECONDS = 60
+GAME_REWARDS = {'word': 1, 'translate': 3, 'match': 2, 'quick': 2, 'timed': 5}
 
 WORDS = [
     ("안녕하세요", "salom"), ("감사합니다", "rahmat"), ("사랑", "sevgi"),
@@ -351,8 +352,8 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.user_data.pop("selected_words", None)
             context.user_data["selected_source"] = f"TOPIK-{level}"
             await query.edit_message_text(
-                f"🇰🇷 TOPIK-{level} tanlandi\n\n"
-                f"🎚 Savol qiyinligi: {level}/6\n"
+                f"✅ O‘yin darajasi TOPIK-{level} ga o‘zgartirildi!\n\n"
+                f"🎚 Yangi qiyinlik: {level}/6\n"
                 f"📚 {len(TOPIK_LEVELS[level])} ta darajaga mos so‘z\n"
                 "Barcha o‘yin savollari tanlangan qiyinlikka mos tuziladi.\n"
                 "O‘yin turini tanlang:",
@@ -436,7 +437,8 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         answer = context.user_data.get("answer")
         if chosen == answer:
             context.user_data["round_score"] = context.user_data.get("round_score", 0) + 1
-            earned = 2 if context.user_data.get("mode") == "timed" else 1
+            mode = context.user_data.get("mode", "word")
+            earned = GAME_REWARDS.get(mode, 1) + max(0, context.user_data.get("selected_level", 1) - 1)
             context.user_data["round_coins"] = context.user_data.get("round_coins", 0) + earned
             save_result(query.from_user, earned, 1)
             await query.answer(f"To‘g‘ri! +{earned} coin", show_alert=False)
