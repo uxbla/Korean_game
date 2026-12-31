@@ -321,8 +321,8 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
         return
     if data == "level:list":
-        words = context.user_data.get("selected_words", WORDS)
-        source = context.user_data.get("selected_source", "TOPIK")
+        words = context.user_data.get("selected_words") or TOPIK_LEVELS.get(context.user_data.get("selected_level", 1), WORDS)
+        source = context.user_data.get("selected_source", f"TOPIK-{context.user_data.get('selected_level', 1)}")
         body = "\n".join(f"{i+1}. {ko} — {uz}" for i, (ko, uz) in enumerate(words))
         await query.edit_message_text(f"📚 {source}\n\n{body}", reply_markup=InlineKeyboardMarkup([
             [InlineKeyboardButton("🎯 O‘ynash", callback_data="game:word")],
