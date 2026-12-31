@@ -72,7 +72,7 @@ async def show_question(match, context):
         f"🇰🇷 **{ko}**\n"
         f"🇺🇿 Ma’nosini tanlang:"
     )
-    keyboard = InlineKeyboardMarkup(rows)    keyboard = InlineKeyboardMarkup(rows)
+    keyboard = InlineKeyboardMarkup(rows)
     for uid in match["players"]:
         try:
             await context.bot.send_message(uid, text, reply_markup=keyboard, parse_mode="Markdown")
