@@ -66,12 +66,10 @@ async def show_question(match, context):
     rows = [[InlineKeyboardButton(f"{labels[i]}  {v}", callback_data=f"battleans:{match['id']}:{idx}:{i}")]
             for i, v in enumerate(options)]
     text = (
-        f"╭── ⚔️ **ONLINE BATTLE** ──╮\n"
-        f"📍 Savol {idx}/{match['settings']['count']}  ·  TOPIK-{actual}\n"
-        f"⏳ {match['settings']['seconds']} soniya\n"
-        f"━━━━━━━━━━━━━━━━\n"
+        f"⚔️ **Online Battle** · {idx}/{match['settings']['count']}\n"
+        f"TOPIK-{actual} · {match['settings']['seconds']} soniya\n"
         f"🇰🇷 **{ko}**\n"
-        f"🇺🇿 Ma’nosini tanlang:"
+        f"🇺🇿 Ma’nosini tanlang"
     )
     keyboard = InlineKeyboardMarkup(rows)
     for uid in match["players"]:
@@ -240,17 +238,15 @@ async def handle_battle_callback(query, context):
             if is_correct:
                 match["scores"][uid] += 1
                 feedback = (
-                    "🟢 **TO‘G‘RI JAVOB!**\n\n"
-                    f"🇰🇷 {match['question'][0]}\n"
-                    f"🇺🇿 {correct}\n\n"
-                    f"🏆 Sizning ballingiz: {match['scores'][uid]}"
+                    "🟢 **To‘g‘ri!**\n"
+                    f"{match['question'][0]} — {correct}\n"
+                    f"Ball: {match['scores'][uid]}"
                 )
             else:
                 feedback = (
-                    "🔴 **XATO JAVOB**\n\n"
-                    f"🇰🇷 {match['question'][0]}\n"
-                    f"✅ To‘g‘ri javob: **{correct}**\n\n"
-                    f"🏆 Sizning ballingiz: {match['scores'][uid]}"
+                    "🔴 **Noto‘g‘ri.**\n"
+                    f"{match['question'][0]}\nTo‘g‘ri: **{correct}**\n"
+                    f"Ball: {match['scores'][uid]}"
                 )
             try:
                 await query.edit_message_text(feedback, parse_mode="Markdown")
