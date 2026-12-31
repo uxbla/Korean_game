@@ -300,7 +300,7 @@ def bottom_menu():
         [
             [KeyboardButton("🎮 O‘yinlar"), KeyboardButton("🏆 Reyting")],
             [KeyboardButton("📚 Darajalar"), KeyboardButton("❌ Bekor qilish")],
-            [KeyboardButton("🌐 Tarjimon")]
+            [KeyboardButton("🌐 Tarjimon"), KeyboardButton("⚔️ Online Battle")]
         ],
         resize_keyboard=True,
         is_persistent=True
@@ -449,6 +449,8 @@ async def text_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Darajani tanlang:", reply_markup=levels_menu())
     elif text == "❌ Bekor qilish":
         await cancel_game(update, context)
+    elif text == "⚔️ Online Battle":
+        await update.message.reply_text("⚔️ ONLINE BATTLE\\nHaqiqiy o‘yinchilar bilan bellashing.", reply_markup=battle_menu())
     elif text == "🌐 Tarjimon":
         await update.message.reply_text(
             "🇰🇷 Koreyscha so‘z yoki gapni yuboring:\n/tarjima 안녕하세요\n\n"
@@ -467,6 +469,9 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     data = query.data
+    if data.startswith("battle:") or data.startswith("battleans:"):
+        if await handle_battle_callback(query, context):
+            return
 
     if data == "levels":
         await query.edit_message_text("Darajani tanlang:", reply_markup=levels_menu())
@@ -685,6 +690,13 @@ async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
+from battle import battle_menu, handle_battle_callback, cancel_battle
+
+
+async def battle_cancel_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await cancel_battle(update, context)
+
+
 def main():
     token = os.getenv("TELEGRAM_BOT_TOKEN")
     if not token:
@@ -695,6 +707,7 @@ def main():
     app.add_handler(CommandHandler("menu", menu_cmd))
     app.add_handler(CommandHandler("help", help_cmd))
     app.add_handler(CommandHandler("tarjima", translate_cmd))
+    app.add_handler(CommandHandler("battle_cancel", battle_cancel_cmd))
     app.add_handler(CallbackQueryHandler(callbacks))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_menu))
 
