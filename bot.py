@@ -55,18 +55,14 @@ def question(context, mode):
         choices = []
     elif mode == "translate":
         ko, uz = random.choice(SENTENCES)
-        prompt = f"Quyidagi gap tarjimasini tanlang:
-
-🇰🇷 **{ko}**"
+        prompt = f"Quyidagi gap tarjimasini tanlang:\n\n🇰🇷 **{ko}**"
         choices = [uz] + [x[1] for x in random.sample([s for s in SENTENCES if s[1] != uz], 3)]
         random.shuffle(choices)
         answer = uz
     else:
         ko, uz = random.choice(WORDS)
         wrong = ko[:-1] + random.choice(["ㅏ", "ㅓ", "ㅗ", "ㅜ"]) if len(ko) > 1 else ko + "ㅏ"
-        prompt = f"Qaysi biri to‘g‘ri yozilgan?
-
-🇰🇷 **{ko}**"
+        prompt = f"Qaysi biri to‘g‘ri yozilgan?\n\n🇰🇷 **{ko}**"
         choices = [ko, wrong]
         random.shuffle(choices)
         answer = ko
