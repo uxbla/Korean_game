@@ -62,7 +62,8 @@ async def show_question(match, context):
     ko, answer, options, actual = match["question"]
     match["actual_level"] = actual
     idx = match["index"]
-    rows = [[InlineKeyboardButton(v, callback_data=f"battleans:{match['id']}:{idx}:{i}")]
+    labels = ["①", "②", "③", "④"]
+    rows = [[InlineKeyboardButton(f"{labels[i]}  {v}", callback_data=f"battleans:{match['id']}:{idx}:{i}")]
             for i, v in enumerate(options)]
     text = (
         f"╭── ⚔️ **ONLINE BATTLE** ──╮\n"
@@ -75,6 +76,7 @@ async def show_question(match, context):
     keyboard = InlineKeyboardMarkup(rows)
     for uid in match["players"]:
         try:
+            await context.bot.send_chat_action(chat_id=uid, action="typing")
             await context.bot.send_message(uid, text, reply_markup=keyboard, parse_mode="Markdown")
         except Exception:
             match["answers"][uid] = None
