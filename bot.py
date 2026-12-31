@@ -273,7 +273,7 @@ async def start_round(update, context, mode):
             finish_timer(context, update.effective_chat.id, round_id)
         )
         await update.effective_message.reply_text(
-            "⏱ **60 soniya boshlandi!** Har bir to‘g‘ri javob +2 coin.",
+            f"⏱ **60 soniya boshlandi!** Har bir to‘g‘ri javob +{GAME_REWARDS.get('timed', 5) * max(1, context.user_data.get('selected_level', 1))} coin.",
             parse_mode="Markdown"
         )
     await send_question(update.effective_message, context, mode)
@@ -348,18 +348,18 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.edit_message_text("속속 한국어 kitobidan betni tanlang:", reply_markup=book_pages_menu())
         else:
             level = int(selected)
+            if context.user_data.get("playing"):
+                await finish_round(context, query.message.chat_id, "⏹ Daraja o‘zgartirildi")
             context.user_data["selected_level"] = level
             context.user_data.pop("selected_words", None)
             context.user_data["selected_source"] = f"TOPIK-{level}"
             await query.edit_message_text(
-                f"✅ O‘yin darajasi TOPIK-{level} ga o‘zgartirildi!\n\n"
-                f"🎚 Yangi qiyinlik: {level}/6\n"
-                f"📚 {len(TOPIK_LEVELS[level])} ta darajaga mos so‘z\n"
-                "Barcha o‘yin savollari tanlangan qiyinlikka mos tuziladi.\n"
-                "O‘yin turini tanlang:",
+                f"✅ Daraja yangilandi: TOPIK-{level}\n\n"
+                f"🎚 Qiyinlik: {level}/6\n"
+                f"📚 {len(TOPIK_LEVELS[level])} ta so‘z\n"
+                f"🪙 Har bir o‘yinda TOPIK-{level} uchun coin mukofoti {level} baravar.\n\n"
+                "Savollar yangi darajaga moslandi.",
                 reply_markup=InlineKeyboardMarkup([
-                    [InlineKeyboardButton("🎯 So‘z ma’nosini topish", callback_data="game:word")],
-                    [InlineKeyboardButton("⏱ 60 soniyalik test", callback_data="game:timed")],
                     [InlineKeyboardButton("📖 Lug‘atni ko‘rish", callback_data="level:list")],
                     [InlineKeyboardButton("⬅️ Darajalar", callback_data="levels")]
                 ])
@@ -438,7 +438,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if chosen == answer:
             context.user_data["round_score"] = context.user_data.get("round_score", 0) + 1
             mode = context.user_data.get("mode", "word")
-            earned = GAME_REWARDS.get(mode, 1) + max(0, context.user_data.get("selected_level", 1) - 1)
+            earned = GAME_REWARDS.get(mode, 1) * max(1, context.user_data.get("selected_level", 1))
             context.user_data["round_coins"] = context.user_data.get("round_coins", 0) + earned
             save_result(query.from_user, earned, 1)
             await query.answer(f"To‘g‘ri! +{earned} coin", show_alert=False)
@@ -462,8 +462,10 @@ async def start_round_from_query(query, context, mode):
         context.user_data["timer_task"] = asyncio.create_task(
             finish_timer(context, query.message.chat_id, context.user_data["round_id"])
         )
-        await query.edit_message_text("⏱ **60 soniya boshlandi!** Har bir to‘g‘ri javob +2 coin.",
-                                      parse_mode="Markdown")
+        await query.edit_message_text(
+            f"⏱ **60 soniya boshlandi!** Har bir to‘g‘ri javob +{GAME_REWARDS.get('timed', 5) * max(1, context.user_data.get('selected_level', 1))} coin.",
+            parse_mode="Markdown"
+        )
         await query.message.reply_text("Birinchi savol:")
         prompt, keyboard = make_question(context, "word")
     else:
