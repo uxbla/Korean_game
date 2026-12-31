@@ -342,9 +342,9 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.user_data["selected_words"] = TOPIK_LEVELS[level]
             context.user_data["selected_source"] = f"TOPIK-{level}"
             await query.edit_message_text(
-                f"🇰🇷 TOPIK-{level} tanlandi\\n\\n"
-                f"📚 {len(TOPIK_LEVELS[level])} ta so‘z\\n"
-                "🎯 Savollar shu darajadagi lug‘atdan tuziladi.\\n"
+                f"🇰🇷 TOPIK-{level} tanlandi\n\n"
+                f"📚 {len(TOPIK_LEVELS[level])} ta so‘z\n"
+                "🎯 Savollar shu darajadagi lug‘atdan tuziladi.\n"
                 "O‘yin turini tanlang:",
                 reply_markup=InlineKeyboardMarkup([
                     [InlineKeyboardButton("🎯 So‘z ma’nosini topish", callback_data="game:word")],
@@ -357,8 +357,8 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if data == "level:list":
         words = context.user_data.get("selected_words", WORDS)
         source = context.user_data.get("selected_source", "TOPIK")
-        body = "\\n".join(f"{i+1}. {ko} — {uz}" for i, (ko, uz) in enumerate(words))
-        await query.edit_message_text(f"📚 {source}\\n\\n{body}", reply_markup=InlineKeyboardMarkup([
+        body = "\n".join(f"{i+1}. {ko} — {uz}" for i, (ko, uz) in enumerate(words))
+        await query.edit_message_text(f"📚 {source}\n\n{body}", reply_markup=InlineKeyboardMarkup([
             [InlineKeyboardButton("🎯 O‘ynash", callback_data="game:word")],
             [InlineKeyboardButton("⬅️ Darajalar", callback_data="levels")]
         ]))
