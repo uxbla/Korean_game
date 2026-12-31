@@ -6,7 +6,7 @@ services:
     startCommand: python bot.py
     autoDeploy: true
     envVars:
-      - key: 9048961670:AAHLiWQmnBVWt2wksV5N4aKc4x2WXcwk0UA
+      - key: TELEGRAM_BOT_TOKEN
         sync: false
       - key: GEMINI_API_KEY
         sync: false
