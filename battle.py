@@ -64,9 +64,15 @@ async def show_question(match, context):
     idx = match["index"]
     rows = [[InlineKeyboardButton(v, callback_data=f"battleans:{match['id']}:{idx}:{i}")]
             for i, v in enumerate(options)]
-    text = (f"⚔️ **ONLINE BATTLE**\nSavol {idx}/{match['settings']['count']} · "
-            f"TOPIK-{actual}\n⏳ {match['settings']['seconds']} soniya\n\n🇰🇷 **{ko}**\nMa’nosini tanlang:")
-    keyboard = InlineKeyboardMarkup(rows)
+    text = (
+        f"╭── ⚔️ **ONLINE BATTLE** ──╮\\n"
+        f"📍 Savol {idx}/{match['settings']['count']}  ·  TOPIK-{actual}\\n"
+        f"⏳ {match['settings']['seconds']} soniya\\n"
+        f"━━━━━━━━━━━━━━━━\\n"
+        f"🇰🇷 **{ko}**\\n"
+        f"🇺🇿 Ma’nosini tanlang:"
+    )
+    keyboard = InlineKeyboardMarkup(rows)    keyboard = InlineKeyboardMarkup(rows)
     for uid in match["players"]:
         try:
             await context.bot.send_message(uid, text, reply_markup=keyboard, parse_mode="Markdown")
@@ -231,7 +237,24 @@ async def handle_battle_callback(query, context):
             match["answers"][uid] = is_correct
             if is_correct:
                 match["scores"][uid] += 1
-            if len(match["answers"]) == len(match["players"]):
+                feedback = (
+                    "🟢 **TO‘G‘RI JAVOB!**\\n\\n"
+                    f"🇰🇷 {match['question'][0]}\\n"
+                    f"🇺🇿 {correct}\\n\\n"
+                    f"🏆 Sizning ballingiz: {match['scores'][uid]}"
+                )
+            else:
+                feedback = (
+                    "🔴 **XATO JAVOB**\\n\\n"
+                    f"🇰🇷 {match['question'][0]}\\n"
+                    f"✅ To‘g‘ri javob: **{correct}**\\n\\n"
+                    f"🏆 Sizning ballingiz: {match['scores'][uid]}"
+                )
+            try:
+                await query.edit_message_text(feedback, parse_mode="Markdown")
+            except Exception:
+                pass
+            if len(match["answers"]) == len(match["players"]):            if len(match["answers"]) == len(match["players"]):
                 await advance_or_finish(match, context)
         return True
     return False
