@@ -187,10 +187,10 @@ def make_question(context, mode):
         )]
         answer = uz
         prompt = (
-            f"╭── 🇰🇷 **KOREYSCHA GAP** ──╮\\n"
-            f"\\n**{ko}**\\n"
-            f"\\n🇺🇿 Tarjimasini tanlang\\n"
-            f"\\n━━━━━━━━━━━━━━━━\\n"
+            f"╭── 🇰🇷 **KOREYSCHA GAP** ──╮\n"
+            f"\n**{ko}**\n"
+            f"\n🇺🇿 Tarjimasini tanlang\n"
+            f"\n━━━━━━━━━━━━━━━━\n"
             f"🎚 TOPIK-{level}  ·  ⭐ {context.user_data.get('round_score', 0)} ball"
         )
     else:
@@ -200,10 +200,10 @@ def make_question(context, mode):
         choices = [uz] + random.sample(distractors, min(3, len(distractors)))
         answer = uz
         prompt = (
-            f"╭── 🇰🇷 **KOREYSCHA SO‘Z** ──╮\\n"
-            f"\\n**{ko}**\\n"
-            f"\\n🇺🇿 Ma’nosini tanlang\\n"
-            f"\\n━━━━━━━━━━━━━━━━\\n"
+            f"╭── 🇰🇷 **KOREYSCHA SO‘Z** ──╮\n"
+            f"\n**{ko}**\n"
+            f"\n🇺🇿 Ma’nosini tanlang\n"
+            f"\n━━━━━━━━━━━━━━━━\n"
             f"🎚 TOPIK-{level}  ·  ⭐ {context.user_data.get('round_score', 0)} ball"
         )
     random.shuffle(choices)
@@ -222,6 +222,7 @@ async def send_question(target, context, mode):
 
 async def start_round(update, context, mode):
     context.user_data["playing"] = True
+    context.user_data["answer_pending"] = False
     context.user_data["mode"] = mode
     context.user_data["round_score"] = 0
     context.user_data["round_coins"] = 0
@@ -247,6 +248,7 @@ async def finish_timer(context, chat_id, round_id):
 
 async def finish_round(context, chat_id, heading="⏹ O‘yin yakunlandi"):
     context.user_data["playing"] = False
+    context.user_data["answer_pending"] = False
     task = context.user_data.get("timer_task")
     if task and task is not asyncio.current_task():
         task.cancel()
@@ -264,12 +266,12 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     init_db()
     context.user_data["playing"] = False
     await update.message.reply_text(
-        "╭━━━━━━━━━━━━━━━━━━━━╮\\n"
-        "      🇰🇷 **KOREAN QUEST**\\n"
-        "╰━━━━━━━━━━━━━━━━━━━━╯\\n\\n"
-        "📚 TOPIK 1–6 · 5 915 ta so‘z\\n"
-        "🎮 O‘yinlar · ⚔️ Online Battle\\n"
-        "🏆 Ball to‘pla, darajangni oshir!\\n\\n"
+        "╭━━━━━━━━━━━━━━━━━━━━╮\n"
+        "      🇰🇷 **KOREAN QUEST**\n"
+        "╰━━━━━━━━━━━━━━━━━━━━╯\n\n"
+        "📚 TOPIK 1–6 · 5 915 ta so‘z\n"
+        "🎮 O‘yinlar · ⚔️ Online Battle\n"
+        "🏆 Ball to‘pla, darajangni oshir!\n\n"
         "Pastdagi menyudan bo‘limni tanlang.",
         reply_markup=bottom_menu(),
         parse_mode="Markdown"
@@ -291,7 +293,7 @@ async def text_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif text == "❌ Bekor qilish":
         await cancel_game(update, context)
     elif text == "⚔️ Online Battle":
-        await update.message.reply_text("⚔️ ONLINE BATTLE\\nHaqiqiy o‘yinchilar bilan bellashing.", reply_markup=battle_menu())
+        await update.message.reply_text("⚔️ ONLINE BATTLE\nHaqiqiy o‘yinchilar bilan bellashing.", reply_markup=battle_menu())
     elif text == "🌐 Tarjimon":
         await update.message.reply_text(
             "🇰🇷 Koreyscha so‘z yoki gapni yuboring:\n/tarjima 안녕하세요\n\n"
@@ -407,7 +409,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if data.startswith("ans:"):
         if not context.user_data.get("playing"):
             await query.edit_message_text(
-                "⏹ **O‘YIN FAOL EMAS**\\nYangi o‘yin boshlash uchun menyuga qayting.",
+                "⏹ **O‘YIN FAOL EMAS**\nYangi o‘yin boshlash uchun menyuga qayting.",
                 parse_mode="Markdown"
             )
             return
@@ -424,16 +426,16 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.user_data["round_coins"] = context.user_data.get("round_coins", 0) + earned
             save_result(query.from_user, earned, 1)
             feedback = (
-                "🟢 **TO‘G‘RI JAVOB!**\\n\\n"
-                f"🇰🇷 {context.user_data.get('current_word', '')}\\n"
-                f"🇺🇿 {answer}\\n\\n"
+                "🟢 **TO‘G‘RI JAVOB!**\n\n"
+                f"🇰🇷 {context.user_data.get('current_word', '')}\n"
+                f"🇺🇿 {answer}\n\n"
                 f"✨ +{earned} coin  ·  🏆 {context.user_data['round_score']} ball"
             )
         else:
             feedback = (
-                "🔴 **XATO JAVOB**\\n\\n"
-                f"Siz tanladingiz: {chosen}\\n"
-                f"✅ To‘g‘ri javob: **{answer}**\\n\\n"
+                "🔴 **XATO JAVOB**\n\n"
+                f"Siz tanladingiz: {chosen}\n"
+                f"✅ To‘g‘ri javob: **{answer}**\n\n"
                 f"🏆 Ball: {context.user_data.get('round_score', 0)}"
             )
         await query.edit_message_text(feedback, parse_mode="Markdown")
@@ -447,7 +449,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
         prompt, keyboard = make_question(context, context.user_data.get("mode", "word"))
         context.user_data["answer_pending"] = False
-        await query.message.reply_text(prompt, reply_markup=keyboard, parse_mode="Markdown")
+        await query.edit_message_text(prompt, reply_markup=keyboard, parse_mode="Markdown")
 
 async def start_round_from_query(query, context, mode):
     context.user_data["playing"] = True
