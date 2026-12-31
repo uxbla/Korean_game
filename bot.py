@@ -15,7 +15,7 @@ from telegram import (
 )
 from telegram.ext import (
     Application, CommandHandler, CallbackQueryHandler,
-    MessageHandler, ContextTypes, filters
+    MessageHandler, PollAnswerHandler, ContextTypes, filters
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -181,34 +181,75 @@ def make_question(context, mode):
             6: [("기존의 패러다임을 재검토할 필요성이 제기되고 있습니다.", "Mavjud fikrlash modelini qayta ko‘rib chiqish zarurati ilgari surilmoqda."), ("이러한 논의는 사회 구조적 모순을 내포하고 있습니다.", "Bu munozara jamiyat tuzilmasidagi ziddiyatlarni o‘z ichiga oladi."), ("현상의 본질을 규명하기 위해 인과관계를 분석했습니다.", "Hodisaning mohiyatini aniqlash uchun sabab-oqibat aloqasi tahlil qilindi."), ("상충하는 이해관계를 조정하는 방안이 마련되어야 합니다.", "Qarama-qarshi manfaatlarni muvofiqlashtirish yo‘li ishlab chiqilishi kerak.")]
         }
         ko, uz = random.choice(sentence_pool.get(level, SENTENCES))
-        context.user_data["current_word"] = ko
-        choices = [uz] + [item[1] for item in random.sample(
-            [s for s in SENTENCES if s[1] != uz], 3
-        )]
-        answer = uz
-        prompt = (
-            f"🇰🇷 **Koreyscha gap**\n{ko}\n\n"
-            f"🇺🇿 Tarjimasini tanlang\n"
-            f"TOPIK-{level} · Ball: {context.user_data.get('round_score', 0)}"
-        )
+        distractor_pool = [item[1] for item in sentence_pool.get(level, SENTENCES) if item[1] != uz]
     else:
         ko, uz = random.choice(pool)
-        context.user_data["current_word"] = ko
-        distractors = list({item[1] for item in pool if item[1] != uz})
-        choices = [uz] + random.sample(distractors, min(3, len(distractors)))
-        answer = uz
-        prompt = (
-            f"🇰🇷 **Koreyscha so‘z**\n{ko}\n\n"
-            f"🇺🇿 Ma’nosini tanlang\n"
-            f"TOPIK-{level} · Ball: {context.user_data.get('round_score', 0)}"
-        )
+        distractor_pool = list({item[1] for item in pool if item[1] != uz})
+    choices = [uz] + random.sample(distractor_pool, min(3, len(distractor_pool)))
     random.shuffle(choices)
-    context.user_data["answer"] = answer
-    labels = ["①", "②", "③", "④"]
-    buttons = [[InlineKeyboardButton(f"{labels[i]}  {choice}", callback_data=f"ans:{choice}")]
-               for i, choice in enumerate(choices)]
-    buttons.append([InlineKeyboardButton("❌ Bekor qilish", callback_data="cancel")])
-    return prompt, InlineKeyboardMarkup(buttons)
+    context.user_data["current_word"] = ko
+    context.user_data["answer"] = uz
+    return ko, choices, choices.index(uz)
+
+
+async def send_question(target, context, mode):
+    await context.bot.send_chat_action(chat_id=target.chat_id, action="typing")
+    context.user_data["question_index"] = context.user_data.get("question_index", 0) + 1
+    index = context.user_data["question_index"]
+    ko, choices, correct_index = make_question(context, mode)
+    level = context.user_data.get("selected_level", 1)
+    poll = await context.bot.send_poll(
+        chat_id=target.chat_id,
+        question=f"[{index}/20] {ko}",
+        options=choices,
+        type="quiz",
+        correct_option_id=correct_index,
+        is_anonymous=False,
+        explanation=f"TOPIK-{level} · Ma’nosini tanlang"
+    )
+    context.bot_data.setdefault("active_polls", {})[poll.poll.id] = {
+        "user_id": target.chat_id,
+        "chat_id": target.chat_id,
+        "message_id": poll.message_id,
+        "round_id": context.user_data.get("round_id"),
+        "answer": choices[correct_index],
+        "mode": mode
+    }
+
+
+async def handle_poll_answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    answer = update.poll_answer
+    if not answer or not answer.user:
+        return
+    active = context.bot_data.setdefault("active_polls", {})
+    info = active.pop(answer.poll_id, None)
+    if not info or info["user_id"] != answer.user.id:
+        return
+    user_data = context.application.user_data.get(answer.user.id)
+    if user_data is None or not user_data.get("playing") or user_data.get("round_id") != info["round_id"]:
+        return
+    chosen_index = answer.option_ids[0] if answer.option_ids else -1
+    poll = None
+    try:
+        poll = await context.bot.stop_poll(info["chat_id"], info["message_id"])
+    except Exception:
+        log.exception("Could not stop quiz poll")
+    correct = chosen_index == poll.correct_option_id if poll else False
+    if correct:
+        user_data["round_score"] = user_data.get("round_score", 0) + 1
+        earned = GAME_REWARDS.get(info["mode"], 1) * max(1, user_data.get("selected_level", 1))
+        user_data["round_coins"] = user_data.get("round_coins", 0) + earned
+        save_result(answer.user, earned, 1)
+    user_data["question_index"] = user_data.get("question_index", 0)
+    await asyncio.sleep(0.5)
+    if not user_data.get("playing") or user_data.get("round_id") != info["round_id"]:
+        return
+    if info["mode"] == "timed" and time.monotonic() >= user_data.get("deadline", 0):
+        await finish_round(context, info["chat_id"], "⏰ Vaqt tugadi!")
+    elif user_data["question_index"] >= 20:
+        await finish_round(context, info["chat_id"], "🏁 20 ta savol yakunlandi!")
+    else:
+        await send_question(type("Target", (), {"chat_id": info["chat_id"]})(), context, info["mode"])
 
 
 async def send_question(target, context, mode):
@@ -223,6 +264,7 @@ async def start_round(update, context, mode):
     context.user_data["mode"] = mode
     context.user_data["round_score"] = 0
     context.user_data["round_coins"] = 0
+    context.user_data["question_index"] = 0
     context.user_data["round_id"] = context.user_data.get("round_id", 0) + 1
     round_id = context.user_data["round_id"]
     if mode == "timed":
@@ -449,6 +491,7 @@ async def start_round_from_query(query, context, mode):
     context.user_data["mode"] = "translate" if mode == "translate" else mode
     context.user_data["round_score"] = 0
     context.user_data["round_coins"] = 0
+    context.user_data["question_index"] = 0
     context.user_data["round_id"] = context.user_data.get("round_id", 0) + 1
     if mode == "timed":
         context.user_data["deadline"] = time.monotonic() + ROUND_SECONDS
@@ -569,6 +612,7 @@ def main():
     app.add_handler(CommandHandler("tarjima", translate_cmd))
     app.add_handler(CommandHandler("battle_cancel", battle_cancel_cmd))
     app.add_handler(CallbackQueryHandler(callbacks))
+    app.add_handler(PollAnswerHandler(handle_poll_answer))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_menu))
 
     external_url = os.getenv("RENDER_EXTERNAL_URL")
