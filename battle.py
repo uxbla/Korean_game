@@ -1,6 +1,9 @@
 import asyncio
 import random
 import time
+import sqlite3
+
+from bot import DB_PATH, TOPIK_LEVELS, save_result
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
@@ -71,6 +74,8 @@ async def question_timeout(match_id, idx, context):
         match = MATCHES.get(match_id)
         if not match or match["index"] != idx:
             return
+        for uid in match["players"]:
+            match["answers"].setdefault(uid, False)
         await advance_or_finish(match, context)
 
 
