@@ -187,11 +187,9 @@ def make_question(context, mode):
         )]
         answer = uz
         prompt = (
-            f"╭── 🇰🇷 **KOREYSCHA GAP** ──╮\n"
-            f"\n**{ko}**\n"
-            f"\n🇺🇿 Tarjimasini tanlang\n"
-            f"\n━━━━━━━━━━━━━━━━\n"
-            f"🎚 TOPIK-{level}  ·  ⭐ {context.user_data.get('round_score', 0)} ball"
+            f"🇰🇷 **Koreyscha gap**\n{ko}\n\n"
+            f"🇺🇿 Tarjimasini tanlang\n"
+            f"TOPIK-{level} · Ball: {context.user_data.get('round_score', 0)}"
         )
     else:
         ko, uz = random.choice(pool)
@@ -200,11 +198,9 @@ def make_question(context, mode):
         choices = [uz] + random.sample(distractors, min(3, len(distractors)))
         answer = uz
         prompt = (
-            f"╭── 🇰🇷 **KOREYSCHA SO‘Z** ──╮\n"
-            f"\n**{ko}**\n"
-            f"\n🇺🇿 Ma’nosini tanlang\n"
-            f"\n━━━━━━━━━━━━━━━━\n"
-            f"🎚 TOPIK-{level}  ·  ⭐ {context.user_data.get('round_score', 0)} ball"
+            f"🇰🇷 **Koreyscha so‘z**\n{ko}\n\n"
+            f"🇺🇿 Ma’nosini tanlang\n"
+            f"TOPIK-{level} · Ball: {context.user_data.get('round_score', 0)}"
         )
     random.shuffle(choices)
     context.user_data["answer"] = answer
@@ -267,12 +263,9 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     init_db()
     context.user_data["playing"] = False
     await update.message.reply_text(
-        "╭━━━━━━━━━━━━━━━━━━━━╮\n"
-        "      🇰🇷 **KOREAN QUEST**\n"
-        "╰━━━━━━━━━━━━━━━━━━━━╯\n\n"
-        "📚 TOPIK 1–6 · 5 915 ta so‘z\n"
-        "🎮 O‘yinlar · ⚔️ Online Battle\n"
-        "🏆 Ball to‘pla, darajangni oshir!\n\n"
+        "🇰🇷 **KOREAN QUEST**\n"
+        "TOPIK 1–6 · 5 915 ta so‘z\n"
+        "O‘yinlar va Online Battle\n\n"
         "Pastdagi menyudan bo‘limni tanlang.",
         reply_markup=bottom_menu(),
         parse_mode="Markdown"
@@ -427,17 +420,15 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.user_data["round_coins"] = context.user_data.get("round_coins", 0) + earned
             save_result(query.from_user, earned, 1)
             feedback = (
-                "🟢 **TO‘G‘RI JAVOB!**\n\n"
-                f"🇰🇷 {context.user_data.get('current_word', '')}\n"
-                f"🇺🇿 {answer}\n\n"
-                f"✨ +{earned} coin  ·  🏆 {context.user_data['round_score']} ball"
+                "🟢 **To‘g‘ri!**\n"
+                f"{context.user_data.get('current_word', '')} — {answer}\n"
+                f"+{earned} coin · Ball: {context.user_data['round_score']}"
             )
         else:
             feedback = (
-                "🔴 **XATO JAVOB**\n\n"
-                f"Siz tanladingiz: {chosen}\n"
-                f"✅ To‘g‘ri javob: **{answer}**\n\n"
-                f"🏆 Ball: {context.user_data.get('round_score', 0)}"
+                "🔴 **Noto‘g‘ri.**\n"
+                f"Siz: {chosen}\nTo‘g‘ri: **{answer}**\n"
+                f"Ball: {context.user_data.get('round_score', 0)}"
             )
         await query.edit_message_text(feedback, parse_mode="Markdown")
         if context.user_data.get("mode") == "timed" and time.monotonic() >= context.user_data.get("deadline", 0):
