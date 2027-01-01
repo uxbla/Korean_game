@@ -307,6 +307,7 @@ def learn_menu():
 def make_question(context, mode):
     level = context.user_data.get("selected_level", 1)
     pool = context.user_data.get("selected_words") or TOPIK_LEVELS.get(level, WORDS)
+    used = context.user_data.setdefault("used_questions", set())
     if mode == "translate":
         sentence_pool = {
             1: [("저는 학생이에요.", "Men o‘quvchiman."), ("물을 마셔요.", "Suv ichaman."), ("학교에 가요.", "Maktabga boraman."), ("친구를 만나요.", "Do‘stim bilan uchrashaman.")],
@@ -316,11 +317,19 @@ def make_question(context, mode):
             5: [("지속 가능한 발전을 위해 사회적 합의가 필요합니다.", "Barqaror rivojlanish uchun ijtimoiy kelishuv zarur."), ("인구 구조의 변화는 복지 정책에 영향을 미칩니다.", "Aholi tarkibidagi o‘zgarishlar ijtimoiy ta’minot siyosatiga ta’sir qiladi."), ("객관적인 자료를 바탕으로 타당성을 검토해야 합니다.", "Xolis ma’lumotlar asosida asoslanganlikni tekshirish kerak."), ("불평등을 해소하기 위한 제도적 개선이 요구됩니다.", "Tengsizlikni bartaraf etish uchun institutsional yaxshilash talab qilinadi.")],
             6: [("기존의 패러다임을 재검토할 필요성이 제기되고 있습니다.", "Mavjud fikrlash modelini qayta ko‘rib chiqish zarurati ilgari surilmoqda."), ("이러한 논의는 사회 구조적 모순을 내포하고 있습니다.", "Bu munozara jamiyat tuzilmasidagi ziddiyatlarni o‘z ichiga oladi."), ("현상의 본질을 규명하기 위해 인과관계를 분석했습니다.", "Hodisaning mohiyatini aniqlash uchun sabab-oqibat aloqasi tahlil qilindi."), ("상충하는 이해관계를 조정하는 방안이 마련되어야 합니다.", "Qarama-qarshi manfaatlarni muvofiqlashtirish yo‘li ishlab chiqilishi kerak.")]
         }
-        ko, uz = random.choice(sentence_pool.get(level, SENTENCES))
+        available = [item for item in sentence_pool.get(level, SENTENCES) if item[0] not in used]
+        if not available:
+            return None
+        ko, uz = random.choice(available)
         distractor_pool = [item[1] for item in sentence_pool.get(level, SENTENCES) if item[1] != uz]
     else:
-        ko, uz = random.choice(pool)
-        distractor_pool = list({item[1] for item in pool if item[1] != uz})
+        unique_pool = list({item[0]: item for item in pool}.values())
+        available = [item for item in unique_pool if item[0] not in used]
+        if not available:
+            return None
+        ko, uz = random.choice(available)
+        distractor_pool = list({item[1] for item in unique_pool if item[1] != uz})
+    used.add(ko)
     choices = [uz] + random.sample(distractor_pool, min(3, len(distractor_pool)))
     random.shuffle(choices)
     context.user_data["current_word"] = ko
@@ -332,7 +341,11 @@ async def send_question(target, context, mode):
     await context.bot.send_chat_action(chat_id=target.chat_id, action="typing")
     context.user_data["question_index"] = context.user_data.get("question_index", 0) + 1
     index = context.user_data["question_index"]
-    ko, choices, correct_index = make_question(context, mode)
+    question = make_question(context, mode)
+    if question is None:
+        await finish_round(context, target.chat_id, "🏁 Takrorlanmaydigan savollar tugadi!")
+        return
+    ko, choices, correct_index = question
     level = context.user_data.get("selected_level", 1)
     poll = await context.bot.send_poll(
         chat_id=target.chat_id,
@@ -396,6 +409,7 @@ async def start_round(update, context, mode):
     context.user_data["round_score"] = 0
     context.user_data["round_coins"] = 0
     context.user_data["question_index"] = 0
+    context.user_data["used_questions"] = set()
     context.user_data["round_id"] = context.user_data.get("round_id", 0) + 1
     round_id = context.user_data["round_id"]
     if mode == "timed":
