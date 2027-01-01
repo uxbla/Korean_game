@@ -90,9 +90,19 @@ def init_db():
                 user_id INTEGER PRIMARY KEY,
                 name TEXT NOT NULL,
                 coins INTEGER NOT NULL DEFAULT 0,
-                correct INTEGER NOT NULL DEFAULT 0
+                correct INTEGER NOT NULL DEFAULT 0,
+                joined_at INTEGER NOT NULL DEFAULT 0,
+                last_seen INTEGER NOT NULL DEFAULT 0,
+                blocked INTEGER NOT NULL DEFAULT 0
             )
         """)
+        columns = {row[1] for row in db.execute("PRAGMA table_info(players)")}
+        for column, definition in (("joined_at", "INTEGER NOT NULL DEFAULT 0"),
+                                   ("last_seen", "INTEGER NOT NULL DEFAULT 0"),
+                                   ("blocked", "INTEGER NOT NULL DEFAULT 0")):
+            if column not in columns:
+                db.execute(f"ALTER TABLE players ADD COLUMN {column} {definition}")
+        db.execute("UPDATE players SET joined_at=? WHERE joined_at=0", (int(time.time()),))
         db.execute("""
             CREATE TABLE IF NOT EXISTS referrals (
                 referred_id INTEGER PRIMARY KEY,
@@ -106,13 +116,14 @@ def save_result(user, coins=0, correct=0):
     name = user.full_name or user.username or str(user.id)
     with sqlite3.connect(DB_PATH) as db:
         db.execute("""
-            INSERT INTO players(user_id, name, coins, correct)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO players(user_id, name, coins, correct, joined_at, last_seen)
+            VALUES (?, ?, ?, ?, ?, ?)
             ON CONFLICT(user_id) DO UPDATE SET
                 name=excluded.name,
                 coins=players.coins + excluded.coins,
-                correct=players.correct + excluded.correct
-        """, (user.id, name, coins, correct))
+                correct=players.correct + excluded.correct,
+                last_seen=excluded.last_seen
+        """, (user.id, name, coins, correct, int(time.time()), int(time.time())))
 
 
 def leaderboard_text():
@@ -136,8 +147,10 @@ def is_admin(user_id):
 
 def admin_menu():
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("📊 Statistika", callback_data="admin:stats")],
-        [InlineKeyboardButton("🏆 TOP o‘yinchilar", callback_data="admin:top")],
+        [InlineKeyboardButton("📊 Statistika", callback_data="admin:stats"), InlineKeyboardButton("👥 Foydalanuvchilar", callback_data="admin:users")],
+        [InlineKeyboardButton("🕒 Faollik", callback_data="admin:activity"), InlineKeyboardButton("🏆 TOP 10", callback_data="admin:top")],
+        [InlineKeyboardButton("🪙 Coin berish", callback_data="admin:give"), InlineKeyboardButton("🚫 Bloklash", callback_data="admin:block")],
+        [InlineKeyboardButton("🔓 Blokdan chiqarish", callback_data="admin:unblock")],
         [InlineKeyboardButton("🔄 Yangilash", callback_data="admin:home")]
     ])
 
@@ -146,21 +159,74 @@ async def admin_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id):
         await update.message.reply_text("⛔ Bu bo‘lim faqat administrator uchun.")
         return
-    await update.message.reply_text(
-        "🛡 ADMIN PANEL\\nKerakli bo‘limni tanlang:",
-        reply_markup=admin_menu()
-    )
+    await update.message.reply_text("🛡 ADMIN PANEL\\nBo‘limni tanlang:", reply_markup=admin_menu())
 
 
 def admin_stats_text():
     with sqlite3.connect(DB_PATH) as db:
         users = db.execute("SELECT COUNT(*) FROM players").fetchone()[0]
-        coins = db.execute("SELECT COALESCE(SUM(coins), 0) FROM players").fetchone()[0]
-        correct = db.execute("SELECT COALESCE(SUM(correct), 0) FROM players").fetchone()[0]
+        coins = db.execute("SELECT COALESCE(SUM(coins),0) FROM players").fetchone()[0]
+        correct = db.execute("SELECT COALESCE(SUM(correct),0) FROM players").fetchone()[0]
         referrals = db.execute("SELECT COUNT(*) FROM referrals").fetchone()[0]
-    return (f"📊 BOT STATISTIKASI\\n\\n👥 Foydalanuvchilar: {users}\\n"
-            f"🪙 Jami coin: {coins}\\n✅ To‘g‘ri javoblar: {correct}\\n"
-            f"👥 Referallar: {referrals}")
+        blocked = db.execute("SELECT COUNT(*) FROM players WHERE blocked=1").fetchone()[0]
+        today = db.execute("SELECT COUNT(*) FROM players WHERE joined_at>=?", (int(time.time())-86400,)).fetchone()[0]
+    return (f"📊 BOT STATISTIKASI\\n\\n👥 Jami: {users}\\n🆕 24 soatda qo‘shilgan: {today}\\n"
+            f"🚫 Bloklangan: {blocked}\\n🪙 Jami coin: {coins}\\n✅ To‘g‘ri javob: {correct}\\n👥 Referal: {referrals}")
+
+
+def admin_users_text():
+    with sqlite3.connect(DB_PATH) as db:
+        rows = db.execute("SELECT user_id,name,joined_at,blocked FROM players ORDER BY joined_at DESC LIMIT 15").fetchall()
+    lines = ["👥 SO‘NGGI 15 FOYDALANUVCHI", ""]
+    for uid, name, joined, blocked in rows:
+        stamp = time.strftime("%d.%m.%Y %H:%M", time.localtime(joined))
+        lines.append(f"{name} · ID {uid}\\nQo‘shilgan: {stamp} · {'Bloklangan' if blocked else 'Faol'}")
+    return "\\n".join(lines) if rows else "Foydalanuvchilar yo‘q."
+
+
+def admin_activity_text():
+    now = int(time.time())
+    with sqlite3.connect(DB_PATH) as db:
+        counts = db.execute("SELECT SUM(last_seen>=?),SUM(last_seen>=?),SUM(last_seen>=?) FROM players",
+                            (now-86400, now-604800, now-2592000)).fetchone()
+        rows = db.execute("SELECT name,user_id,last_seen FROM players ORDER BY last_seen DESC LIMIT 12").fetchall()
+    lines = [f"📈 FAOLLIK\\n24 soat: {counts[0] or 0} · 7 kun: {counts[1] or 0} · 30 kun: {counts[2] or 0}", "", "Oxirgi kirganlar:"]
+    for name, uid, seen in rows:
+        stamp = time.strftime("%d.%m.%Y %H:%M", time.localtime(seen)) if seen else "Noma’lum"
+        lines.append(f"{name} ({uid}) — {stamp}")
+    return "\\n".join(lines)
+
+
+async def admin_input(update, context):
+    action = context.user_data.pop("admin_action", None)
+    if not action:
+        return False
+    parts = update.message.text.strip().split()
+    try:
+        uid = int(parts[0])
+        with sqlite3.connect(DB_PATH) as db:
+            if action == "give":
+                if len(parts) != 2:
+                    raise ValueError
+                amount = int(parts[1])
+                if not 1 <= amount <= 1000000:
+                    raise ValueError
+                cur = db.execute("UPDATE players SET coins=coins+? WHERE user_id=?", (amount, uid))
+            else:
+                cur = db.execute("UPDATE players SET blocked=? WHERE user_id=?", (1 if action == "block" else 0, uid))
+        if not cur.rowcount:
+            await update.message.reply_text("Bu ID topilmadi.")
+        elif action == "give":
+            await update.message.reply_text(f"✅ {uid} ga {amount} coin berildi.")
+            try:
+                await context.bot.send_message(uid, f"🎁 Hisobingizga {amount} coin qo‘shildi.")
+            except Exception:
+                pass
+        else:
+            await update.message.reply_text("✅ Amal bajarildi.")
+    except (ValueError, IndexError):
+        await update.message.reply_text("Format xato. Coin: ID MIQDOR. Masalan: 123456 100")
+    return True
 
 
 def bottom_menu():
@@ -362,6 +428,11 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["playing"] = False
     user = update.effective_user
     with sqlite3.connect(DB_PATH) as db:
+        blocked = db.execute("SELECT blocked FROM players WHERE user_id=?", (user.id,)).fetchone()
+    if blocked and blocked[0]:
+        await update.message.reply_text("⛔ Botdan foydalanishingiz bloklangan.")
+        return
+    with sqlite3.connect(DB_PATH) as db:
         is_new_user = db.execute("SELECT 1 FROM players WHERE user_id=?", (user.id,)).fetchone() is None
     save_result(user, 0, 0)
     if is_new_user and context.args and context.args[0].startswith("ref_"):
@@ -405,6 +476,14 @@ async def menu_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def text_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if await admin_input(update, context):
+        return
+    with sqlite3.connect(DB_PATH) as db:
+        row = db.execute("SELECT blocked FROM players WHERE user_id=?", (update.effective_user.id,)).fetchone()
+        if row and row[0]:
+            await update.message.reply_text("⛔ Botdan foydalanishingiz bloklangan.")
+            return
+        db.execute("UPDATE players SET last_seen=? WHERE user_id=?", (int(time.time()), update.effective_user.id))
     text = update.message.text
     if text == "🎮 O‘yinlar":
         await update.message.reply_text("O‘yin turini tanlang:", reply_markup=games_menu())
@@ -452,20 +531,26 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.answer("Ruxsat yo‘q", show_alert=True)
             return
         action = data.split(":", 1)[1]
+        if action in ("give", "block", "unblock"):
+            context.user_data["admin_action"] = action
+            prompt = {"give": "ID va coin miqdorini yuboring. Masalan: 123456 100",
+                      "block": "Bloklanadigan foydalanuvchi ID sini yuboring:",
+                      "unblock": "Blokdan chiqariladigan ID ni yuboring:"}[action]
+            await query.message.reply_text(prompt)
+            return
         if action == "stats":
-            await query.edit_message_text(admin_stats_text(), reply_markup=admin_menu())
+            body = admin_stats_text()
+        elif action == "users":
+            body = admin_users_text()
+        elif action == "activity":
+            body = admin_activity_text()
         elif action == "top":
             with sqlite3.connect(DB_PATH) as db:
-                rows = db.execute(
-                    "SELECT name, coins, correct FROM players ORDER BY coins DESC, correct DESC LIMIT 10"
-                ).fetchall()
-            body = "\\n".join(
-                f"{i}. {name} — {coins} coin · {correct} to‘g‘ri"
-                for i, (name, coins, correct) in enumerate(rows, 1)
-            ) or "Hozircha foydalanuvchilar yo‘q."
-            await query.edit_message_text("🏆 TOP O‘YINCHILAR\\n\\n" + body, reply_markup=admin_menu())
+                rows = db.execute("SELECT name,coins,correct FROM players ORDER BY coins DESC,correct DESC LIMIT 10").fetchall()
+            body = "🏆 TOP 10\\n\\n" + ("\\n".join(f"{i}. {n} — {c} coin · {k} to‘g‘ri" for i,(n,c,k) in enumerate(rows,1)) or "Hozircha foydalanuvchilar yo‘q.")
         else:
-            await query.edit_message_text("🛡 ADMIN PANEL\\nKerakli bo‘limni tanlang:", reply_markup=admin_menu())
+            body = "🛡 ADMIN PANEL\\nBo‘limni tanlang:"
+        await query.edit_message_text(body, reply_markup=admin_menu())
         return
 
     if data.startswith("battle:") or data.startswith("battleans:"):
