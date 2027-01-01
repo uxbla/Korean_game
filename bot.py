@@ -327,8 +327,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     init_db()
     context.user_data["playing"] = False
     user = update.effective_user
+    with sqlite3.connect(DB_PATH) as db:
+        is_new_user = db.execute("SELECT 1 FROM players WHERE user_id=?", (user.id,)).fetchone() is None
     save_result(user, 0, 0)
-    if context.args and context.args[0].startswith("ref_"):
+    if is_new_user and context.args and context.args[0].startswith("ref_"):
         try:
             inviter_id = int(context.args[0][4:])
             if inviter_id != user.id:
