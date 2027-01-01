@@ -407,7 +407,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data["selected_level"] = 1
         context.user_data["selected_source"] = f"속속 TOPIK · {page}-bet"
         await query.edit_message_text(
-            f"📖 속속 한국어 · {page}-bet\n{len(BOOK_PAGES[page])} ta so‘z yuklandi.",
+            f"📖 속속 TOPIK · {page}-bet\n{len(BOOK_PAGES[page])} ta so‘z yuklandi.",
             reply_markup=InlineKeyboardMarkup([
                 [InlineKeyboardButton("🎯 Shu betdan o‘ynash", callback_data="game:word")],
                 [InlineKeyboardButton("📚 So‘zlarni ko‘rish", callback_data="book:list")],
