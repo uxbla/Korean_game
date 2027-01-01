@@ -5,6 +5,8 @@ import logging
 import asyncio
 import time
 import json
+import base64
+import gzip
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -35,17 +37,21 @@ WORDS = [
     ("강아지", "kuchuk"), ("학교", "maktab")
 ]
 
-BOOK_PAGES = {
-  1: [("의미", "ma’no"), ("국제", "xalqaro"), ("국내", "mahalliy"), ("이유", "sabab"), ("원인", "sabab"), ("어젯밤", "kecha kechqurun"), ("동아리", "to‘garak"), ("중심", "markaz"), ("대회", "musobaqa"), ("공휴일", "dam olish kuni"), ("종류", "tur, xil"), ("경기", "musobaqa"), ("게임", "o‘yin"), ("자리", "joy"), ("상품", "mahsulot"), ("빨래", "kir yuvish"), ("장점", "yaxshi tomon"), ("단점", "kamchilik"), ("예약", "band qilish"), ("골목", "kichik ko‘cha"), ("계단", "zina"), ("시골", "qishloq"), ("도시", "shahar"), ("발표", "taqdimot"), ("기침", "yo‘tal")],
-  2: [("마음", "ko‘ngil, qalb"), ("생각", "fikr"), ("발음", "talaffuz"), ("다음", "keyingi"), ("나중", "keyinroq"), ("먼저", "birinchi"), ("자유", "erkinlik"), ("쓰레기", "axlat"), ("드라마", "drama"), ("기분", "kayfiyat"), ("잔치", "bazm"), ("파티", "bazm"), ("독서", "kitob o‘qish"), ("전화번호", "telefon raqami"), ("할인", "chegirma"), ("대화", "suhbat"), ("도움", "yordam"), ("영화", "kino"), ("집", "uy"), ("순서", "tartib"), ("시험", "imtihon"), ("제목", "sarlavha"), ("혼자", "yolg‘iz")],
-  3: [("시외", "shahar tashqarisi"), ("시내", "shahar ichi"), ("이름", "ism"), ("세계", "dunyo"), ("값", "narx"), ("가격", "narx"), ("물가", "narxlar"), ("뉴스", "yangilik"), ("요금", "to‘lov"), ("비용", "xarajat"), ("이메일", "elektron pochta"), ("최고", "eng yuqori"), ("눈싸움", "qorbo‘ron o‘yini"), ("땀", "ter"), ("특징", "xususiyat"), ("길", "ko‘cha"), ("양", "miqdor"), ("기사", "maqola"), ("사이즈", "o‘lcham"), ("결혼식", "to‘y marosimi"), ("방학", "ta’til"), ("병", "kasallik"), ("개인", "shaxs"), ("단체", "guruh"), ("서류", "hujjat")],
-  4: [("문제", "muammo"), ("여행", "sayohat"), ("냄새", "hid"), ("점수", "baho"), ("요즘", "shu kunlarda"), ("최근", "so‘nggi paytlarda"), ("느낌", "his"), ("출장", "ish safari"), ("외국", "chet el"), ("매일", "har kuni"), ("생일", "tug‘ilgan kun"), ("현금", "naqd pul"), ("제일", "eng"), ("문화", "madaniyat"), ("주변", "atrof"), ("단어", "so‘z"), ("어휘", "lug‘at"), ("행사", "tadbir"), ("신호등", "svetofor"), ("장소", "joy"), ("열", "isitma"), ("실수", "xato"), ("능력", "qobiliyat"), ("나이", "yosh"), ("설거지", "idish yuvish")],
-  5: [("식사", "ovqatlanish"), ("박수", "qarsak"), ("패션", "moda"), ("간식", "tamaddi"), ("휴가", "ta’til"), ("소포", "jo‘natma"), ("유행이다", "urfda bo‘lmoq"), ("배탈이 나다", "qorni og‘rimoq"), ("휴일", "dam olish kuni"), ("기온", "harorat"), ("끝", "oxiri"), ("시작", "boshlanish"), ("오랜만", "ancha vaqtdan keyin"), ("메시지", "xabar"), ("일기예보", "ob-havo ma’lumoti"), ("추억", "xotira"), ("무역", "savdo-sotiq"), ("약속", "uchrashuv, va’da"), ("산책", "sayr"), ("건물", "bino"), ("친구", "do‘st"), ("습관", "odat"), ("맛", "ta’m"), ("전통", "an’ana"), ("요리", "taom tayyorlash")],
-  6: [("답장", "javob"), ("입구", "kirish joyi"), ("출구", "chiqish joyi"), ("거짓말", "yolg‘on"), ("정말", "rost"), ("공기", "havo"), ("한번", "bir marta"), ("과거", "o‘tmish"), ("옛날", "qadim"), ("미래", "kelajak"), ("다리", "oyoq, ko‘prik"), ("연휴", "uzoq dam olish kunlari"), ("소식", "xabar"), ("디자인", "dizayn"), ("모양", "shakl"), ("규칙", "qoida"), ("일기", "kundalik"), ("학년", "o‘quv yili"), ("소리", "ovoz"), ("분위기", "muhit"), ("명절", "bayram"), ("재료", "masalliq"), ("학기", "semestr"), ("마지막", "oxirgi"), ("행복", "baxt")],
-  7: [("이름", "ism"), ("성함", "ism (hurmat shakli)"), ("현재", "hozir"), ("신청서", "ariza"), ("손님", "mehmon, mijoz"), ("일상생활", "kundalik hayot"), ("말", "gap, til"), ("언어", "til"), ("불", "olov, chiroq"), ("장래", "kelajak"), ("줄", "navbat"), ("고향", "ona yurt"), ("기간", "muddat"), ("주소", "manzil"), ("선배", "katta kursdosh"), ("후배", "kichik kursdosh"), ("인기", "mashhurlik"), ("대부분", "ko‘pchilik"), ("고장", "buzilish"), ("광고", "reklama"), ("계획", "reja"), ("월급", "oylik"), ("감기", "shamollash"), ("국적", "millat"), ("취미", "qiziqish")],
-  8: [("목표", "maqsad"), ("해외", "chet el"), ("포장", "qadoqlash"), ("결과", "natija"), ("반", "sinf, yarim"), ("서비스", "xizmat"), ("프로그램", "dastur"), ("관계", "aloqa"), ("홈페이지", "veb-sahifa"), ("졸업", "bitirish"), ("입학", "o‘qishga kirish"), ("인터넷", "internet"), ("숙제", "uy vazifasi"), ("치료", "davolanish"), ("힘", "kuch"), ("공강", "bo‘sh dars vaqti"), ("처음", "birinchi marta"), ("관심", "qiziqish"), ("번호", "raqam"), ("상처", "jarohat"), ("목소리", "ovoz"), ("회의", "majlis"), ("정보", "ma’lumot"), ("비밀", "sir"), ("이사", "ko‘chish")],
-  9: [("월세", "oylik ijara"), ("시설", "sharoit, jihozlar"), ("감동", "hayajon, ta’sir"), ("노래", "qo‘shiq"), ("내용", "mazmun"), ("경험", "tajriba"), ("장마철", "yomg‘irli mavsum"), ("키", "bo‘y"), ("얼마", "qancha"), ("데이트", "uchrashuv"), ("수도", "poytaxt"), ("오랫동안", "uzoq vaqt"), ("질", "sifat"), ("증세", "alomat"), ("증상", "belgi"), ("종일", "kun bo‘yi"), ("내내", "davomida"), ("음악", "musiqa"), ("스트레스", "stress"), ("하숙집", "ijara turar joyi"), ("꿈", "orzu, tush"), ("연락처", "aloqa raqami"), ("방송", "efir"), ("문장", "gap"), ("생활", "hayot")]
-}
+def load_book_pages():
+    path = Path(__file__).resolve().parent / "data" / "ssokssok_pages.json.gz.b64"
+    compressed = base64.b64decode(path.read_text(encoding="ascii"))
+    payload = json.loads(gzip.decompress(compressed).decode("utf-8"))
+    pages = payload.get("pages", [])
+    result = {
+        int(page["page"]): [(str(word["ko"]), str(word["uz"])) for word in page["words"]]
+        for page in pages
+    }
+    if sum(len(words) for words in result.values()) != 1200:
+        raise ValueError("Ssokssok vocabulary must contain exactly 1200 words")
+    return result
+
+
+BOOK_PAGES = load_book_pages()
 
 
 def load_topik_words():
@@ -144,18 +150,22 @@ def levels_menu():
         [InlineKeyboardButton("🟢 TOPIK-1 · Juda oson", callback_data="level:1"), InlineKeyboardButton("🟢 TOPIK-2 · Oson", callback_data="level:2")],
         [InlineKeyboardButton("🟡 TOPIK-3 · O‘rta", callback_data="level:3"), InlineKeyboardButton("🟡 TOPIK-4 · O‘rtadan yuqori", callback_data="level:4")],
         [InlineKeyboardButton("🔴 TOPIK-5 · Qiyin", callback_data="level:5"), InlineKeyboardButton("🔴 TOPIK-6 · Juda qiyin", callback_data="level:6")],
-        [InlineKeyboardButton("속속 한국어 · 1–10-bet", callback_data="level:book")]
+        [InlineKeyboardButton("속속 TOPIK · 2–38-bet · 1200 so‘z", callback_data="level:book")]
     ]
     return InlineKeyboardMarkup(rows)
 
 
 def book_pages_menu():
     rows = []
-    for start in range(1, 11, 2):
-        rows.append([
-            InlineKeyboardButton(f"{start}-bet", callback_data=f"page:{start}"),
-            InlineKeyboardButton(f"{start + 1}-bet", callback_data=f"page:{start + 1}")
-        ])
+    for start in range(2, 39, 3):
+        row = [
+            InlineKeyboardButton(
+                f"{page}-bet · {len(BOOK_PAGES[page])} so‘z",
+                callback_data=f"page:{page}"
+            )
+            for page in range(start, min(start + 3, 39))
+        ]
+        rows.append(row)
     rows.append([InlineKeyboardButton("⬅️ Darajalar", callback_data="levels")])
     return InlineKeyboardMarkup(rows)
 
@@ -362,7 +372,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if data.startswith("level:"):
         selected = data.split(":", 1)[1]
         if selected == "book":
-            await query.edit_message_text("속속 한국어 kitobidan betni tanlang:", reply_markup=book_pages_menu())
+            await query.edit_message_text("속속 TOPIK kitobidan betni tanlang:", reply_markup=book_pages_menu())
         else:
             level = int(selected)
             if context.user_data.get("playing"):
@@ -395,7 +405,7 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         page = int(data.split(":", 1)[1])
         context.user_data["selected_words"] = BOOK_PAGES[page]
         context.user_data["selected_level"] = 1
-        context.user_data["selected_source"] = f"속속 한국어 · {page}-bet"
+        context.user_data["selected_source"] = f"속속 TOPIK · {page}-bet"
         await query.edit_message_text(
             f"📖 속속 한국어 · {page}-bet\n{len(BOOK_PAGES[page])} ta so‘z yuklandi.",
             reply_markup=InlineKeyboardMarkup([
