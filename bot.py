@@ -715,6 +715,7 @@ async def start_round_from_query(query, context, mode):
     context.user_data["round_score"] = 0
     context.user_data["round_coins"] = 0
     context.user_data["question_index"] = 0
+    context.user_data["used_questions"] = set()
     context.user_data["round_id"] = context.user_data.get("round_id", 0) + 1
     if mode == "timed":
         context.user_data["deadline"] = time.monotonic() + ROUND_SECONDS
