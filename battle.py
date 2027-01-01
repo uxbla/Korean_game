@@ -146,6 +146,41 @@ async def finish_match(match, context):
     MATCHES.pop(match["id"], None)
 
 
+
+async def join_room_by_code(uid, user, chat_id, code, context):
+    code = str(code).strip().lstrip("#")
+    async with LOCK:
+        room = ROOMS.get(code)
+        if not room:
+            return "❌ Bunday Battle ID topilmadi."
+        if uid in USER_MATCH or uid in USER_ROOM:
+            return "Siz allaqachon battle yoki xona ichidasiz."
+        if len(room["players"]) >= room["settings"]["mode"] * 2:
+            return "Bu xona to‘lib bo‘lgan."
+        room["players"].append({"uid": uid, "user": user, "chat_id": chat_id})
+        USER_ROOM[uid] = code
+        needed = room["settings"]["mode"] * 2
+        if len(room["players"]) < needed:
+            return f"Xonaga qo‘shildingiz: {len(room['players'])}/{needed}. ID: {code}"
+        players = room["players"][:]
+        settings = dict(room["settings"])
+        ROOMS.pop(code, None)
+        for p in players:
+            USER_ROOM.pop(p["uid"], None)
+        mid = code
+        teams = {"blue": [p["uid"] for p in players[:settings["mode"]]],
+                 "red": [p["uid"] for p in players[settings["mode"]:]]}
+        match = {"id": mid, "players": [p["uid"] for p in players],
+                 "users": {p["uid"]: p["user"] for p in players},
+                 "teams": teams, "scores": {p["uid"]: 0 for p in players},
+                 "answers": {}, "index": 0, "settings": settings}
+        MATCHES[mid] = match
+        for p in players:
+            USER_MATCH[p["uid"]] = mid
+        await show_question(match, context)
+        return f"⚔️ Battle #{mid} boshlandi!"
+
+
 async def handle_battle_callback(query, context):
     data = query.data
     uid = query.from_user.id
