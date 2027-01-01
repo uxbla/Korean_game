@@ -25,6 +25,7 @@ log = logging.getLogger(__name__)
 
 DB_PATH = os.getenv("DB_PATH", "korean_game.db")
 ROUND_SECONDS = 60
+ADMIN_IDS = {7060961318}
 GAME_REWARDS = {'word': 1, 'translate': 3, 'match': 2, 'quick': 2, 'timed': 5}
 
 WORDS = [
@@ -127,6 +128,39 @@ def leaderboard_text():
         mark = medals[i] if i < 3 else f"{i + 1}."
         lines.append(f"{mark} {name} — **{coins} coin** · {correct} ta to‘g‘ri")
     return "\n".join(lines)
+
+
+def is_admin(user_id):
+    return user_id in ADMIN_IDS
+
+
+def admin_menu():
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("📊 Statistika", callback_data="admin:stats")],
+        [InlineKeyboardButton("🏆 TOP o‘yinchilar", callback_data="admin:top")],
+        [InlineKeyboardButton("🔄 Yangilash", callback_data="admin:home")]
+    ])
+
+
+async def admin_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("⛔ Bu bo‘lim faqat administrator uchun.")
+        return
+    await update.message.reply_text(
+        "🛡 ADMIN PANEL\\nKerakli bo‘limni tanlang:",
+        reply_markup=admin_menu()
+    )
+
+
+def admin_stats_text():
+    with sqlite3.connect(DB_PATH) as db:
+        users = db.execute("SELECT COUNT(*) FROM players").fetchone()[0]
+        coins = db.execute("SELECT COALESCE(SUM(coins), 0) FROM players").fetchone()[0]
+        correct = db.execute("SELECT COALESCE(SUM(correct), 0) FROM players").fetchone()[0]
+        referrals = db.execute("SELECT COUNT(*) FROM referrals").fetchone()[0]
+    return (f"📊 BOT STATISTIKASI\\n\\n👥 Foydalanuvchilar: {users}\\n"
+            f"🪙 Jami coin: {coins}\\n✅ To‘g‘ri javoblar: {correct}\\n"
+            f"👥 Referallar: {referrals}")
 
 
 def bottom_menu():
@@ -384,6 +418,8 @@ async def text_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("⚔️ ONLINE BATTLE\nHaqiqiy o‘yinchilar bilan bellashing.", reply_markup=battle_menu())
     elif text == "👥 Referal":
         await referral_cmd(update, context)
+    elif text == "🛡 Admin panel" and is_admin(update.effective_user.id):
+        await admin_cmd(update, context)
     elif context.user_data.get("awaiting_battle_id"):
         context.user_data["awaiting_battle_id"] = False
         code = text.strip().lstrip("#")
@@ -411,6 +447,27 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     data = query.data
+    if data.startswith("admin:"):
+        if not is_admin(query.from_user.id):
+            await query.answer("Ruxsat yo‘q", show_alert=True)
+            return
+        action = data.split(":", 1)[1]
+        if action == "stats":
+            await query.edit_message_text(admin_stats_text(), reply_markup=admin_menu())
+        elif action == "top":
+            with sqlite3.connect(DB_PATH) as db:
+                rows = db.execute(
+                    "SELECT name, coins, correct FROM players ORDER BY coins DESC, correct DESC LIMIT 10"
+                ).fetchall()
+            body = "\\n".join(
+                f"{i}. {name} — {coins} coin · {correct} to‘g‘ri"
+                for i, (name, coins, correct) in enumerate(rows, 1)
+            ) or "Hozircha foydalanuvchilar yo‘q."
+            await query.edit_message_text("🏆 TOP O‘YINCHILAR\\n\\n" + body, reply_markup=admin_menu())
+        else:
+            await query.edit_message_text("🛡 ADMIN PANEL\\nKerakli bo‘limni tanlang:", reply_markup=admin_menu())
+        return
+
     if data.startswith("battle:") or data.startswith("battleans:"):
         if await handle_battle_callback(query, context):
             return
@@ -668,6 +725,7 @@ def main():
     init_db()
     app = Application.builder().token(token).build()
     app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("admin", admin_cmd))
     app.add_handler(CommandHandler("menu", menu_cmd))
     app.add_handler(CommandHandler("help", help_cmd))
     app.add_handler(CommandHandler("tarjima", translate_cmd))
