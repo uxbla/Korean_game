@@ -159,7 +159,7 @@ async def admin_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id):
         await update.message.reply_text("⛔ Bu bo‘lim faqat administrator uchun.")
         return
-    await update.message.reply_text("🛡 ADMIN PANEL\\nBo‘limni tanlang:", reply_markup=admin_menu())
+    await update.message.reply_text("🛡 ADMIN PANEL\nBo‘limni tanlang:", reply_markup=admin_menu())
 
 
 def admin_stats_text():
@@ -170,8 +170,8 @@ def admin_stats_text():
         referrals = db.execute("SELECT COUNT(*) FROM referrals").fetchone()[0]
         blocked = db.execute("SELECT COUNT(*) FROM players WHERE blocked=1").fetchone()[0]
         today = db.execute("SELECT COUNT(*) FROM players WHERE joined_at>=?", (int(time.time())-86400,)).fetchone()[0]
-    return (f"📊 BOT STATISTIKASI\\n\\n👥 Jami: {users}\\n🆕 24 soatda qo‘shilgan: {today}\\n"
-            f"🚫 Bloklangan: {blocked}\\n🪙 Jami coin: {coins}\\n✅ To‘g‘ri javob: {correct}\\n👥 Referal: {referrals}")
+    return (f"📊 BOT STATISTIKASI\n\n👥 Jami: {users}\n🆕 24 soatda qo‘shilgan: {today}\n"
+            f"🚫 Bloklangan: {blocked}\n🪙 Jami coin: {coins}\n✅ To‘g‘ri javob: {correct}\n👥 Referal: {referrals}")
 
 
 def admin_users_text():
@@ -180,8 +180,8 @@ def admin_users_text():
     lines = ["👥 SO‘NGGI 15 FOYDALANUVCHI", ""]
     for uid, name, joined, blocked in rows:
         stamp = time.strftime("%d.%m.%Y %H:%M", time.localtime(joined))
-        lines.append(f"{name} · ID {uid}\\nQo‘shilgan: {stamp} · {'Bloklangan' if blocked else 'Faol'}")
-    return "\\n".join(lines) if rows else "Foydalanuvchilar yo‘q."
+        lines.append(f"{name} · ID {uid}\nQo‘shilgan: {stamp} · {'Bloklangan' if blocked else 'Faol'}")
+    return "\n".join(lines) if rows else "Foydalanuvchilar yo‘q."
 
 
 def admin_activity_text():
@@ -190,11 +190,11 @@ def admin_activity_text():
         counts = db.execute("SELECT SUM(last_seen>=?),SUM(last_seen>=?),SUM(last_seen>=?) FROM players",
                             (now-86400, now-604800, now-2592000)).fetchone()
         rows = db.execute("SELECT name,user_id,last_seen FROM players ORDER BY last_seen DESC LIMIT 12").fetchall()
-    lines = [f"📈 FAOLLIK\\n24 soat: {counts[0] or 0} · 7 kun: {counts[1] or 0} · 30 kun: {counts[2] or 0}", "", "Oxirgi kirganlar:"]
+    lines = [f"📈 FAOLLIK\n24 soat: {counts[0] or 0} · 7 kun: {counts[1] or 0} · 30 kun: {counts[2] or 0}", "", "Oxirgi kirganlar:"]
     for name, uid, seen in rows:
         stamp = time.strftime("%d.%m.%Y %H:%M", time.localtime(seen)) if seen else "Noma’lum"
         lines.append(f"{name} ({uid}) — {stamp}")
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 async def admin_input(update, context):
@@ -466,8 +466,8 @@ async def referral_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     with sqlite3.connect(DB_PATH) as db:
         count = db.execute("SELECT COUNT(*) FROM referrals WHERE inviter_id=?", (update.effective_user.id,)).fetchone()[0]
     await update.message.reply_text(
-        f"REFERAL DASTURI\\n\\nDo‘stingiz botga havolangiz orqali birinchi marta kirsa, sizga 50 coin beriladi.\\n\\n"
-        f"Havola: {link}\\nReferallar: {count}\\nJami mukofot: {count * 50} coin"
+        f"REFERAL DASTURI\n\nDo‘stingiz botga havolangiz orqali birinchi marta kirsa, sizga 50 coin beriladi.\n\n"
+        f"Havola: {link}\nReferallar: {count}\nJami mukofot: {count * 50} coin"
     )
 
 
@@ -547,9 +547,9 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
         elif action == "top":
             with sqlite3.connect(DB_PATH) as db:
                 rows = db.execute("SELECT name,coins,correct FROM players ORDER BY coins DESC,correct DESC LIMIT 10").fetchall()
-            body = "🏆 TOP 10\\n\\n" + ("\\n".join(f"{i}. {n} — {c} coin · {k} to‘g‘ri" for i,(n,c,k) in enumerate(rows,1)) or "Hozircha foydalanuvchilar yo‘q.")
+            body = "🏆 TOP 10\n\n" + ("\n".join(f"{i}. {n} — {c} coin · {k} to‘g‘ri" for i,(n,c,k) in enumerate(rows,1)) or "Hozircha foydalanuvchilar yo‘q.")
         else:
-            body = "🛡 ADMIN PANEL\\nBo‘limni tanlang:"
+            body = "🛡 ADMIN PANEL\nBo‘limni tanlang:"
         await query.edit_message_text(body, reply_markup=admin_menu())
         return
 
@@ -790,9 +790,37 @@ async def translate_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text(
-        "/start — botni boshlash\n/menu — menyu\n\nO‘yin davomida pastdagi Bekor qilish tugmasini bosing."
+    message = (
+        "✦━━━━━━━━━━━━━━✦\n"
+        "👥 **𝗥𝗘𝗙𝗘𝗥𝗔𝗟**\n"
+        "✦━━━━━━━━━━━━━━✦\n"
+        "🔗 𝘚𝘩𝘢𝘹𝘴𝘪𝘺 𝘵𝘢𝘬𝘭𝘪𝘧 𝘩𝘢𝘷𝘰𝘭𝘢𝘴𝘪\n"
+        "🪙 𝘏𝘢𝘳 𝘣𝘪𝘳 𝘺𝘢𝘯𝘨𝘪 𝘳𝘦𝘧𝘦𝘳𝘢𝘭 𝘶𝘤𝘩𝘶𝘯 **+𝟱𝟬 𝗰𝗼𝗶𝗻**\n"
+        "📊 𝘙𝘦𝘧𝘦𝘳𝘢𝘭𝘭𝘢𝘳 𝘴𝘰𝘯𝘪𝘯𝘪 𝘬𝘰‘𝘳𝘪𝘴𝘩\n\n"
+        "✦━━━━━━━━━━━━━━✦\n"
+        "🏆 **𝗥𝗘𝗬𝗧𝗜𝗡𝗚**\n"
+        "✦━━━━━━━━━━━━━━✦\n"
+        "🥇 𝘛𝘖𝘗-𝟣𝟢 𝘰‘𝘺𝘪𝘯𝘤𝘩𝘪\n"
+        "📈 𝘊𝘰𝘪𝘯 𝘷𝘢 𝘵𝘰‘𝘨‘𝘳𝘪 𝘫𝘢𝘷𝘰𝘣𝘭𝘢𝘳 𝘴𝘵𝘢𝘵𝘪𝘴𝘵𝘪𝘬𝘢𝘴𝘪\n\n"
+        "✦━━━━━━━━━━━━━━✦\n"
+        "🛡 **𝗔𝗗𝗠𝗜𝗡 𝗣𝗔𝗡𝗘𝗟**\n"
+        "✦━━━━━━━━━━━━━━✦\n"
+        "👤 𝘑𝘢𝘮𝘪 𝘧𝘰𝘺𝘥𝘢𝘭𝘢𝘯𝘶𝘷𝘤𝘩𝘪𝘭𝘢𝘳 𝘴𝘰𝘯𝘪\n"
+        "🆕 𝘠𝘢𝘯𝘨𝘪 𝘲𝘰‘𝘴𝘩𝘪𝘭𝘨𝘢𝘯𝘭𝘢𝘳 𝘴𝘵𝘢𝘵𝘪𝘴𝘵𝘪𝘬𝘢𝘴𝘪\n"
+        "📅 𝘍𝘰𝘺𝘥𝘢𝘭𝘢𝘯𝘶𝘷𝘤𝘩𝘪 𝘲𝘰‘𝘴𝘩𝘪𝘭𝘨𝘢𝘯 𝘴𝘢𝘯𝘢\n"
+        "🕒 𝘖𝘹𝘪𝘳𝘨𝘪 𝘬𝘪𝘳𝘪𝘴𝘩 𝘷𝘢𝘲𝘵𝘪\n"
+        "⚡ 𝟤𝟦 𝘴𝘰𝘢𝘵 / 𝟩 𝘬𝘶𝘯 / 𝟥𝟢 𝘬𝘶𝘯𝘭𝘪𝘬 𝘧𝘢𝘰𝘭𝘭𝘪𝘬\n"
+        "🎁 𝘍𝘰𝘺𝘥𝘢𝘭𝘢𝘯𝘶𝘷𝘤𝘩𝘪𝘨𝘢 𝘤𝘰𝘪𝘯 𝘣𝘦𝘳𝘪𝘴𝘩\n"
+        "🚫 𝘍𝘰𝘺𝘥𝘢𝘭𝘢𝘯𝘶𝘷𝘤𝘩𝘪𝘯𝘪 𝘣𝘭𝘰𝘬𝘭𝘢𝘴𝘩\n"
+        "✅ 𝘉𝘭𝘰𝘬𝘥𝘢𝘯 𝘤𝘩𝘪𝘲𝘢𝘳𝘪𝘴𝘩\n"
+        "🏅 𝘛𝘖𝘗-𝟣𝟢 𝘰‘𝘺𝘪𝘯𝘤𝘩𝘪𝘭𝘢𝘳\n"
+        "💰 𝘑𝘢𝘮𝘪 𝘤𝘰𝘪𝘯 𝘷𝘢 𝘵𝘰‘𝘨‘𝘳𝘪 𝘫𝘢𝘷𝘰𝘣𝘭𝘢𝘳 𝘴𝘵𝘢𝘵𝘪𝘴𝘵𝘪𝘬𝘢𝘴𝘪\n\n"
+        "✦━━━━━━━━━━━━━━✦\n"
+        "⚙️ **𝗕𝗢𝗦𝗛𝗤𝗔𝗥𝗨𝗩**\n"
+        "✦━━━━━━━━━━━━━━✦\n"
+        "▶️ /start  📋 /menu  ❓ /help"
     )
+    await update.message.reply_text(message, parse_mode="Markdown")
 
 
 from battle import battle_menu, handle_battle_callback, cancel_battle, join_room_by_code, configure as configure_battle
