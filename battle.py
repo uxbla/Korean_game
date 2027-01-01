@@ -270,7 +270,7 @@ async def handle_battle_callback(query, context):
         settings = context.user_data.setdefault("battle_settings", {"level": 0, "count": 10, "seconds": 15, "mode": 1})
         mode = settings["mode"]
         async with LOCK:
-            if uid in USER_MATCH or any(uid == item["uid"] for q in QUEUES.values() for item in q):
+            if uid in USER_MATCH or uid in USER_ROOM or any(uid == item["uid"] for q in QUEUES.values() for item in q):
                 await query.edit_message_text("Siz allaqachon navbatdasiz yoki battle ichidasiz.")
                 return True
             key = (mode, settings["level"], settings["count"], settings["seconds"])
@@ -335,6 +335,13 @@ async def cancel_battle(update, context):
     async with LOCK:
         for key, queue in list(QUEUES.items()):
             QUEUES[key] = [p for p in queue if p["uid"] != uid]
+        room_code = USER_ROOM.pop(uid, None)
+        if room_code:
+            room = ROOMS.get(room_code)
+            if room:
+                room["players"] = [p for p in room["players"] if p["uid"] != uid]
+                if not room["players"]:
+                    ROOMS.pop(room_code, None)
         mid = USER_MATCH.get(uid)
         if mid:
             await update.effective_message.reply_text("Battle boshlanganidan keyin uni bekor qilib bo‘lmaydi.")
