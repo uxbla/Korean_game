@@ -349,7 +349,7 @@ async def send_question(target, context, mode):
     level = context.user_data.get("selected_level", 1)
     poll = await context.bot.send_poll(
         chat_id=target.chat_id,
-        question=f"[{index}/20] {ko}",
+        question=f"[{index}] {ko}",
         options=choices,
         type="quiz",
         correct_option_id=correct_index,
@@ -396,8 +396,6 @@ async def handle_poll_answer(update: Update, context: ContextTypes.DEFAULT_TYPE)
         return
     if info["mode"] == "timed" and time.monotonic() >= user_data.get("deadline", 0):
         await finish_round(context, info["chat_id"], "⏰ Vaqt tugadi!")
-    elif user_data["question_index"] >= 20:
-        await finish_round(context, info["chat_id"], "🏁 20 ta savol yakunlandi!")
     else:
         await send_question(type("Target", (), {"chat_id": info["chat_id"]})(), context, info["mode"])
 
