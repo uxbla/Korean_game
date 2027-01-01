@@ -92,6 +92,13 @@ def init_db():
                 correct INTEGER NOT NULL DEFAULT 0
             )
         """)
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS referrals (
+                referred_id INTEGER PRIMARY KEY,
+                inviter_id INTEGER NOT NULL,
+                created_at INTEGER NOT NULL
+            )
+        """)
 
 
 def save_result(user, coins=0, correct=0):
@@ -127,7 +134,8 @@ def bottom_menu():
         [
             [KeyboardButton("🎮 O‘yinlar"), KeyboardButton("🏆 Reyting")],
             [KeyboardButton("📚 Darajalar"), KeyboardButton("❌ Bekor qilish")],
-            [KeyboardButton("🌐 Tarjimon"), KeyboardButton("⚔️ Online Battle")]
+            [KeyboardButton("🌐 Tarjimon"), KeyboardButton("⚔️ Online Battle")],
+            [KeyboardButton("👥 Referal")]
         ],
         resize_keyboard=True,
         is_persistent=True
@@ -318,6 +326,22 @@ async def finish_round(context, chat_id, heading="⏹ O‘yin yakunlandi"):
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     init_db()
     context.user_data["playing"] = False
+    user = update.effective_user
+    save_result(user, 0, 0)
+    if context.args and context.args[0].startswith("ref_"):
+        try:
+            inviter_id = int(context.args[0][4:])
+            if inviter_id != user.id:
+                with sqlite3.connect(DB_PATH) as db:
+                    already = db.execute("SELECT 1 FROM referrals WHERE referred_id=?", (user.id,)).fetchone()
+                    inviter = db.execute("SELECT 1 FROM players WHERE user_id=?", (inviter_id,)).fetchone()
+                    if not already and inviter:
+                        db.execute("INSERT INTO referrals(referred_id, inviter_id, created_at) VALUES (?, ?, ?)",
+                                   (user.id, inviter_id, int(time.time())))
+                        db.execute("UPDATE players SET coins=coins+50 WHERE user_id=?", (inviter_id,))
+                        await context.bot.send_message(inviter_id, "Yangi referal! +50 coin hisobingizga qo‘shildi.")
+        except (ValueError, sqlite3.Error):
+            log.exception("Referral processing failed")
     await update.message.reply_text(
         "🇰🇷 **KOREAN QUEST**\n"
         "TOPIK 1–6 · 5 915 ta so‘z\n"
@@ -325,6 +349,18 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "Pastdagi menyudan bo‘limni tanlang.",
         reply_markup=bottom_menu(),
         parse_mode="Markdown"
+    )
+
+
+
+async def referral_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    me = await context.bot.get_me()
+    link = f"https://t.me/{me.username}?start=ref_{update.effective_user.id}"
+    with sqlite3.connect(DB_PATH) as db:
+        count = db.execute("SELECT COUNT(*) FROM referrals WHERE inviter_id=?", (update.effective_user.id,)).fetchone()[0]
+    await update.message.reply_text(
+        f"REFERAL DASTURI\\n\\nDo‘stingiz botga havolangiz orqali birinchi marta kirsa, sizga 50 coin beriladi.\\n\\n"
+        f"Havola: {link}\\nReferallar: {count}\\nJami mukofot: {count * 50} coin"
     )
 
 
@@ -344,6 +380,17 @@ async def text_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await cancel_game(update, context)
     elif text == "⚔️ Online Battle":
         await update.message.reply_text("⚔️ ONLINE BATTLE\nHaqiqiy o‘yinchilar bilan bellashing.", reply_markup=battle_menu())
+    elif text == "👥 Referal":
+        await referral_cmd(update, context)
+    elif context.user_data.get("awaiting_battle_id"):
+        context.user_data["awaiting_battle_id"] = False
+        code = text.strip().lstrip("#")
+        if not code.isdigit() or len(code) != 6:
+            await update.message.reply_text("Battle ID 6 ta raqamdan iborat bo‘lishi kerak.")
+        else:
+            result = await join_room_by_code(update.effective_user.id, update.effective_user,
+                                             update.effective_chat.id, code, context)
+            await update.message.reply_text(result)
     elif text == "🌐 Tarjimon":
         await update.message.reply_text(
             "🇰🇷 Koreyscha so‘z yoki gapni yuboring:\n/tarjima 안녕하세요\n\n"
@@ -604,7 +651,7 @@ async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
-from battle import battle_menu, handle_battle_callback, cancel_battle, configure as configure_battle
+from battle import battle_menu, handle_battle_callback, cancel_battle, join_room_by_code, configure as configure_battle
 configure_battle(TOPIK_LEVELS, save_result, DB_PATH)
 
 
@@ -623,6 +670,7 @@ def main():
     app.add_handler(CommandHandler("help", help_cmd))
     app.add_handler(CommandHandler("tarjima", translate_cmd))
     app.add_handler(CommandHandler("battle_cancel", battle_cancel_cmd))
+    app.add_handler(CommandHandler("referral", referral_cmd))
     app.add_handler(CallbackQueryHandler(callbacks))
     app.add_handler(PollAnswerHandler(handle_poll_answer))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_menu))
