@@ -149,8 +149,8 @@ def admin_menu():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("📊 Statistika", callback_data="admin:stats"), InlineKeyboardButton("👥 Foydalanuvchilar", callback_data="admin:users")],
         [InlineKeyboardButton("🕒 Faollik", callback_data="admin:activity"), InlineKeyboardButton("🏆 TOP 10", callback_data="admin:top")],
-        [InlineKeyboardButton("🪙 Coin berish", callback_data="admin:give"), InlineKeyboardButton("🚫 Bloklash", callback_data="admin:block")],
-        [InlineKeyboardButton("🔓 Blokdan chiqarish", callback_data="admin:unblock")],
+        [InlineKeyboardButton("🪙 Coin berish", callback_data="admin:give"), InlineKeyboardButton("➖ Coin olish", callback_data="admin:remove")],
+        [InlineKeyboardButton("🚫 Bloklash", callback_data="admin:block"), InlineKeyboardButton("🔓 Blokdan chiqarish", callback_data="admin:unblock")],
         [InlineKeyboardButton("🔄 Yangilash", callback_data="admin:home")]
     ])
 
@@ -205,27 +205,45 @@ async def admin_input(update, context):
     try:
         uid = int(parts[0])
         with sqlite3.connect(DB_PATH) as db:
-            if action == "give":
+            if action in ("give", "remove"):
                 if len(parts) != 2:
                     raise ValueError
                 amount = int(parts[1])
-                if not 1 <= amount <= 1000000:
+                if amount < 1:
                     raise ValueError
-                cur = db.execute("UPDATE players SET coins=coins+? WHERE user_id=?", (amount, uid))
+                row = db.execute("SELECT coins FROM players WHERE user_id=?", (uid,)).fetchone()
+                if not row:
+                    await update.message.reply_text("Bu ID topilmadi.")
+                    return True
+                current = int(row[0] or 0)
+                if action == "give":
+                    if current + amount > 9223372036854775807:
+                        await update.message.reply_text("SQLite coin saqlash chegarasidan oshib ketdi.")
+                        return True
+                    db.execute("UPDATE players SET coins=? WHERE user_id=?", (current + amount, uid))
+                else:
+                    db.execute("UPDATE players SET coins=? WHERE user_id=?", (max(0, current - amount), uid))
             else:
                 cur = db.execute("UPDATE players SET blocked=? WHERE user_id=?", (1 if action == "block" else 0, uid))
-        if not cur.rowcount:
-            await update.message.reply_text("Bu ID topilmadi.")
-        elif action == "give":
-            await update.message.reply_text(f"✅ {uid} ga {amount} coin berildi.")
+                if not cur.rowcount:
+                    await update.message.reply_text("Bu ID topilmadi.")
+                    return True
+        if action == "give":
+            await update.message.reply_text(f"{uid} ga {amount} coin berildi.")
             try:
-                await context.bot.send_message(uid, f"🎁 Hisobingizga {amount} coin qo‘shildi.")
+                await context.bot.send_message(uid, f"Hisobingizga {amount} coin qo‘shildi.")
+            except Exception:
+                pass
+        elif action == "remove":
+            await update.message.reply_text(f"{uid} hisobidan {amount} coin olindi. Balans 0 dan tushmaydi.")
+            try:
+                await context.bot.send_message(uid, f"Hisobingizdan {amount} coin olindi.")
             except Exception:
                 pass
         else:
-            await update.message.reply_text("✅ Amal bajarildi.")
+            await update.message.reply_text("Amal bajarildi.")
     except (ValueError, IndexError):
-        await update.message.reply_text("Format xato. Coin: ID MIQDOR. Masalan: 123456 100")
+        await update.message.reply_text("Format: ID MIQDOR. Masalan: 123456 100")
     return True
 
 
@@ -531,9 +549,10 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.answer("Ruxsat yo‘q", show_alert=True)
             return
         action = data.split(":", 1)[1]
-        if action in ("give", "block", "unblock"):
+        if action in ("give", "remove", "block", "unblock"):
             context.user_data["admin_action"] = action
-            prompt = {"give": "ID va coin miqdorini yuboring. Masalan: 123456 100",
+            prompt = {"give": "Coin berish: ID MIQDOR. Masalan: 123456 100",
+                      "remove": "Coin olish: ID MIQDOR. Masalan: 123456 100",
                       "block": "Bloklanadigan foydalanuvchi ID sini yuboring:",
                       "unblock": "Blokdan chiqariladigan ID ni yuboring:"}[action]
             await query.message.reply_text(prompt)
