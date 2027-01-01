@@ -20,13 +20,17 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 QUEUES = {}
 MATCHES = {}
 USER_MATCH = {}
+ROOMS = {}
+USER_ROOM = {}
 LOCK = asyncio.Lock()
 
 
 def battle_menu():
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("⚔️ 1:1", callback_data="battle:mode:1")],
-        [InlineKeyboardButton("🛡 2:2", callback_data="battle:mode:2")],
+        [InlineKeyboardButton("⚔️ 1:1", callback_data="battle:mode:1"),
+         InlineKeyboardButton("🛡 2:2", callback_data="battle:mode:2")],
+        [InlineKeyboardButton("➕ Battle yaratish", callback_data="battle:create")],
+        [InlineKeyboardButton("🔎 ID orqali qidirish", callback_data="battle:find")],
         [InlineKeyboardButton("🏆 Mening reytingim", callback_data="battle:myrank"),
          InlineKeyboardButton("🌍 Reyting TOP-1000", callback_data="battle:rank:0")]
     ])
@@ -145,6 +149,39 @@ async def finish_match(match, context):
 async def handle_battle_callback(query, context):
     data = query.data
     uid = query.from_user.id
+    if data == "battle:create":
+        settings = context.user_data.setdefault("battle_settings", {"level": 0, "count": 10, "seconds": 15, "mode": 1})
+        async with LOCK:
+            if uid in USER_MATCH or uid in USER_ROOM:
+                await query.edit_message_text("Siz allaqachon battle yoki xona ichidasiz.")
+                return True
+            code = str(random.randint(100000, 999999))
+            while code in ROOMS or code in MATCHES:
+                code = str(random.randint(100000, 999999))
+            ROOMS[code] = {"players": [{"uid": uid, "user": query.from_user, "chat_id": query.message.chat_id}], "settings": dict(settings)}
+            USER_ROOM[uid] = code
+        await query.edit_message_text(
+            f"Battle xonasi yaratildi!\\nID: {code}\\nFormat: {settings['mode']}:{settings['mode']}\\n"
+            f"Ishtirokchilar: 1/{settings['mode'] * 2}\\nID ni do‘stingizga yuboring.",
+            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("❌ Xonani yopish", callback_data=f"battle:close:{code}")]])
+        )
+        return True
+    if data == "battle:find":
+        context.user_data["awaiting_battle_id"] = True
+        await query.edit_message_text("Battle ID raqamini yuboring (6 ta raqam).")
+        return True
+    if data.startswith("battle:close:"):
+        code = data.rsplit(":", 1)[1]
+        async with LOCK:
+            room = ROOMS.get(code)
+            if room and room["players"][0]["uid"] == uid:
+                ROOMS.pop(code, None)
+                USER_ROOM.pop(uid, None)
+                msg = "Xona yopildi."
+            else:
+                msg = "Xonani yopib bo‘lmadi."
+        await query.edit_message_text(msg, reply_markup=battle_menu())
+        return True
     if data == "battle:home":
         await query.edit_message_text("⚔️ ONLINE BATTLE", reply_markup=battle_menu())
         return True
